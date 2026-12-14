@@ -49,13 +49,25 @@
   .row button:active{background:#22304a;border-color:#3b6ea8;color:#fff}
   .row button small{font-size:10px;color:#6b7a90;font-weight:400}
   .big{font-size:17px;line-height:1}
+  #typer{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));
+     display:none;gap:7px;padding:8px;border-radius:14px;background:#111823;
+     border:1px solid #253347;box-shadow:0 -10px 34px rgba(0,0,0,.55);z-index:20}
+  #typer.show{display:flex}
+  #typeInput{flex:1;min-width:0;height:44px;border-radius:10px;border:1px solid #253347;
+     background:#0b0e14;color:#e8eef7;font-size:16px;padding:0 12px;font-family:inherit;
+     user-select:text;-webkit-user-select:text;touch-action:auto}
+  #typeInput:focus{outline:none;border-color:#3b6ea8}
+  #typeSend{height:44px;padding:0 16px;border-radius:10px;border:0;background:#1d4ed8;color:#fff;
+     font-size:15px;font-family:inherit;flex:none}
+  #typeSend:active{background:#2563eb}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
-    <span class="dot"></span><span class="title">已连接</span>
+    <span class="dot"></span><span class="title">已连接 · v1.5.0</span>
     <span class="spacer"></span>
+    <button class="chip" id="typeBtn">打字</button>
     <button class="chip" id="srcBtn">看屏幕</button>
     <button class="chip" id="sensBtn">1.0×</button>
     <div class="mode">
@@ -89,6 +101,11 @@
     <button data-k="pageup"><span class="big">⇡</span><small>上一页</small></button>
     <button data-k="pagedown"><span class="big">⇣</span><small>下一页</small></button>
   </div>
+</div>
+
+<div id="typer">
+  <input id="typeInput" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="打字，发到电脑上">
+  <button id="typeSend">发送</button>
 </div>
 
 <script>
@@ -133,6 +150,26 @@ function setMode(m){
   document.getElementById('m2').classList.toggle('on', m === 'pointer');
   hint.style.opacity = 0;
 }
+
+/* ---------- 打字 ---------- */
+const typer = document.getElementById('typer');
+const typeInput = document.getElementById('typeInput');
+document.getElementById('typeBtn').addEventListener('click', () => {
+  typer.classList.toggle('show');
+  if (typer.classList.contains('show')) setTimeout(() => typeInput.focus(), 60);
+});
+function sendText(){
+  const v = typeInput.value;
+  if (!v) { typeInput.focus(); return; }
+  send({t:'text', k:v});
+  typeInput.value = '';
+  buzz(12);
+  typeInput.focus();
+}
+document.getElementById('typeSend').addEventListener('click', e => { e.preventDefault(); sendText(); });
+typeInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); sendText(); }
+});
 
 /* ---------- 看屏幕 ---------- */
 srcBtn.addEventListener('click', () => {

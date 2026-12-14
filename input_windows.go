@@ -3,19 +3,23 @@
 package main
 
 import (
+	"encoding/binary"
 	"syscall"
 	"time"
+	"unicode/utf16"
+	"unsafe"
 )
 
 const backendName = "windows"
 
 var (
-	user32      = syscall.NewLazyDLL("user32.dll")
-	procMouse   = user32.NewProc("mouse_event")
-	procKeybd   = user32.NewProc("keybd_event")
-	procSetPos  = user32.NewProc("SetCursorPos")
-	procMetric  = user32.NewProc("GetSystemMetrics")
-	procDPIAwar = user32.NewProc("SetProcessDPIAware")
+	user32        = syscall.NewLazyDLL("user32.dll")
+	procMouse     = user32.NewProc("mouse_event")
+	procKeybd     = user32.NewProc("keybd_event")
+	procSendInput = user32.NewProc("SendInput")
+	procSetPos    = user32.NewProc("SetCursorPos")
+	procMetric    = user32.NewProc("GetSystemMetrics")
+	procDPIAwar   = user32.NewProc("SetProcessDPIAware")
 )
 
 func init() {
@@ -152,4 +156,52 @@ func keyOut(combo string) {
 		procKeybd.Call(uintptr(list[i].vk), uintptr(list[i].scan), f, 0)
 		time.Sleep(6 * time.Millisecond)
 	}
+}
+
+// INPUT 在 amd64 上是 40 字节：4 字节类型 + 4 字节对齐 + 32 字节联合体
+type winInput struct {
+	Type uint32
+	_    uint32
+	Data [32]byte
+}
+
+func makeKeyInput(scan uint16, flags uint32) winInput {
+	var in winInput
+	in.Type = 1 // INPUT_KEYBOARD
+	binary.LittleEndian.PutUint16(in.Data[0:], 0)    // wVk
+	binary.LittleEndian.PutUint16(in.Data[2:], scan) // wScan
+	binary.LittleEndian.PutUint32(in.Data[4:], flags)
+	return in
+}
+
+func sendInputs(ins []winInput) {
+	if len(ins) == 0 {
+		return
+	}
+	procSendInput.Call(uintptr(len(ins)), uintptr(unsafe.Pointer(&ins[0])), unsafe.Sizeof(ins[0]))
+}
+
+// textOut 把整段文字（中文、emoji 都行）当 Unicode 事件打进当前焦点窗口，
+// 绕开输入法，所以手机上打什么电脑上就出什么
+func textOut(s string) {
+	if s == "" {
+		return
+	}
+	batch := make([]winInput, 0, 16)
+	for _, u := range utf16.Encode([]rune(s)) {
+		switch u {
+		case '\n', '\r':
+			if k, ok := keys["enter"]; ok {
+				pressOnce(k)
+			}
+			continue
+		}
+		batch = append(batch, makeKeyInput(u, 0x0004), makeKeyInput(u, 0x0006))
+		if len(batch) >= 16 {
+			sendInputs(batch)
+			batch = batch[:0]
+			time.Sleep(4 * time.Millisecond)
+		}
+	}
+	sendInputs(batch)
 }

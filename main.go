@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/rand"
 	"embed"
 	"encoding/json"
 	"flag"
@@ -10,10 +11,15 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	qrcode "github.com/skip2/go-qrcode"
 )
 
 //go:embed page.html
 var pageFS embed.FS
+
+// version 由编译时 -X main.version=1.5.0 注入
+var version = "dev"
 
 type msg struct {
 	T  string  `json:"t"`
@@ -37,6 +43,8 @@ func handle(m msg) {
 		clickOut()
 	case "tap":
 		clickAt(m.X, m.Y)
+	case "text":
+		textOut(m.K)
 	}
 }
 
@@ -120,11 +128,85 @@ func color(code, s string) string {
 	return "\033[" + code + "m" + s + "\033[0m"
 }
 
+// 每次启动生成一个配对码，6 位数字，好念好打
+func newToken() string {
+	b := make([]byte, 6)
+	if _, err := rand.Read(b); err != nil {
+		return fmt.Sprintf("%06d", time.Now().UnixNano()%1000000)
+	}
+	n := 0
+	for _, v := range b {
+		n = (n*31 + int(v)) % 1000000
+	}
+	return fmt.Sprintf("%06d", n)
+}
+
+func authorized(r *http.Request, token string) bool {
+	if q := r.URL.Query().Get("k"); q != "" && q == token {
+		return true
+	}
+	if c, err := r.Cookie("pr"); err == nil && c.Value == token {
+		return true
+	}
+	return false
+}
+
+func setAuthCookie(w http.ResponseWriter, token string) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "pr",
+		Value:    token,
+		Path:     "/",
+		MaxAge:   86400 * 7,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+const pairHTML = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>配对</title><style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{height:100vh;display:flex;align-items:center;justify-content:center;
+background:#0b0e14;color:#e8eef7;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.box{width:100%;max-width:320px;padding:24px;text-align:center}
+h1{font-size:17px;font-weight:600;margin-bottom:6px}
+p{font-size:12.5px;color:#6f7d92;line-height:1.7;margin-bottom:20px}
+input{width:100%;height:54px;border-radius:14px;border:1px solid #253347;background:#111823;
+color:#e8eef7;font-size:26px;text-align:center;letter-spacing:8px;font-family:inherit}
+input:focus{outline:none;border-color:#3b6ea8}
+button{width:100%;height:48px;margin-top:14px;border:0;border-radius:14px;background:#1d4ed8;
+color:#fff;font-size:15px;font-family:inherit}
+.err{color:#f87171;font-size:12.5px;margin-top:12px}
+</style></head><body><div class="box">
+<h1>这台电脑要配对码</h1>
+<p>看电脑上的黑窗口，<br>上面 6 个数字就是配对码</p>
+<form method="get" action="/pair">
+<input name="k" inputmode="numeric" pattern="[0-9]*" maxlength="6" autofocus placeholder="······">
+<button type="submit">连接</button>
+</form>
+</div></body></html>`
+
 func main() {
+	showVer := flag.Bool("version", false, "看版本")
+	flag.BoolVar(showVer, "v", false, "看版本")
 	port := flag.Int("port", 8000, "监听端口")
 	flag.Parse()
 
+	if *showVer {
+		fmt.Printf("PhoneRemote 手机遥控 v%s\n", version)
+		return
+	}
+
 	page, _ := pageFS.ReadFile("page.html")
+	token := newToken()
+
+	guard := func(w http.ResponseWriter, r *http.Request) bool {
+		if authorized(r, token) {
+			return true
+		}
+		w.WriteHeader(http.StatusUnauthorized)
+		io.WriteString(w, "need-pair")
+		return false
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -132,16 +214,53 @@ func main() {
 			w.WriteHeader(204)
 			return
 		}
+		if r.URL.Path != "/" && r.URL.Path != "/index.html" {
+			http.NotFound(w, r)
+			return
+		}
+		// 扫码进来的地址带 ?k=，验过就换成 cookie，再把地址擦干净
+		if q := r.URL.Query().Get("k"); q != "" {
+			if q != token {
+				w.WriteHeader(http.StatusForbidden)
+				io.WriteString(w, "配对码不对，重新看电脑上的窗口")
+				return
+			}
+			setAuthCookie(w, token)
+			http.Redirect(w, r, "/", http.StatusFound)
+			return
+		}
+		if !authorized(r, token) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			io.WriteString(w, pairHTML)
+			return
+		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Write(page)
 	})
+	mux.HandleFunc("/pair", func(w http.ResponseWriter, r *http.Request) {
+		k := r.URL.Query().Get("k")
+		if k == "" {
+			k = r.FormValue("k")
+		}
+		if k != token {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			io.WriteString(w, pairHTML)
+			return
+		}
+		setAuthCookie(w, token)
+		http.Redirect(w, r, "/", http.StatusFound)
+	})
 	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		io.WriteString(w, "ok")
+		io.WriteString(w, "ok "+version)
 	})
 	// 看屏幕：实时抓屏，返回缩放后的 JPEG
 	mux.HandleFunc("/shot", func(w http.ResponseWriter, r *http.Request) {
+		if !guard(w, r) {
+			return
+		}
 		q := r.URL.Query().Get("q")
 		quality := 55
 		if q == "hq" {
@@ -158,6 +277,9 @@ func main() {
 		w.Write(b)
 	})
 	mux.HandleFunc("/api", func(w http.ResponseWriter, r *http.Request) {
+		if !guard(w, r) {
+			return
+		}
 		if r.Method == http.MethodPost {
 			b, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
 			var m msg
@@ -191,7 +313,7 @@ func main() {
 
 	fmt.Println()
 	fmt.Println("  ===========================================")
-	fmt.Println("     手机遥控电脑  v3   已启动")
+	fmt.Printf("     手机遥控电脑  v%s   已启动\n", version)
 	fmt.Println("  ===========================================")
 	fmt.Println()
 	if ip != "" {
@@ -199,6 +321,14 @@ func main() {
 		fmt.Println()
 		fmt.Println("     " + color("1;36", url))
 		fmt.Println()
+		fmt.Println("  配对码：" + color("1;33", token))
+		fmt.Println("  （扫下面这个码就不用输配对码）")
+		fmt.Println()
+		if qr, e := qrcode.New(url+"?k="+token, qrcode.Low); e == nil {
+			qr.DisableBorder = true
+			fmt.Println(qr.ToSmallString(false))
+			fmt.Println()
+		}
 	} else {
 		fmt.Println("  [!] 没找到可用的局域网 IP，确认电脑连着 Wi-Fi 或网线")
 		fmt.Println()
@@ -211,7 +341,7 @@ func main() {
 		}
 	}
 	if len(extra) > 0 {
-		fmt.Println("  上面那个打不开，就挨个试这些：")
+		fmt.Println("  上面那个打不开，就挨个试这些（配对码一样）：")
 		for _, a := range extra {
 			fmt.Printf("     http://%s:%d\n", a, p)
 		}
@@ -223,6 +353,7 @@ func main() {
 		fmt.Println()
 	}
 	fmt.Println("  手机必须和电脑连同一个 Wi-Fi（别连访客网络）")
+	fmt.Println("  右上角「打字」可以把手机里的中文直接打进电脑")
 	fmt.Println("  关了黑窗口 = 停止，不写注册表、不装服务")
 	fmt.Println("  -------------------------------------------")
 	fmt.Println()

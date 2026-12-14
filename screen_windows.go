@@ -14,17 +14,14 @@ import (
 var (
 	gdi32 = syscall.NewLazyDLL("gdi32.dll")
 
-	pGetDC        = user32.NewProc("GetDC")
-	pReleaseDC    = user32.NewProc("ReleaseDC")
-	pCreateDC     = gdi32.NewProc("CreateCompatibleDC")
-	pCreateBmp    = gdi32.NewProc("CreateCompatibleBitmap")
-	pSelectObj    = gdi32.NewProc("SelectObject")
-	pBitBlt       = gdi32.NewProc("BitBlt")
-	pGetDIBits    = gdi32.NewProc("GetDIBits")
-	pDeleteObj    = gdi32.NewProc("DeleteObject")
-	pDeleteDC     = gdi32.NewProc("DeleteDC")
-	pStretchBlt   = gdi32.NewProc("StretchBlt")
-	pSetStretchMd = gdi32.NewProc("SetStretchBltMode")
+	pGetDC         = user32.NewProc("GetDC")
+	pReleaseDC     = user32.NewProc("ReleaseDC")
+	pCreateDC      = gdi32.NewProc("CreateCompatibleDC")
+	pSelectObj     = gdi32.NewProc("SelectObject")
+	pBitBlt        = gdi32.NewProc("BitBlt")
+	pDeleteObj     = gdi32.NewProc("DeleteObject")
+	pDeleteDC      = gdi32.NewProc("DeleteDC")
+	pCreateDIBSec  = gdi32.NewProc("CreateDIBSection")
 )
 
 type bmpHeader struct {
@@ -72,15 +69,7 @@ func grabJPEG(maxW, quality int) ([]byte, error) {
 	}
 	defer pDeleteDC.Call(memDC)
 
-	bmp, _, _ := pCreateBmp.Call(srcDC, uintptr(w), uintptr(h))
-	if bmp == 0 {
-		return nil, errors.New("CreateCompatibleBitmap failed")
-	}
-	defer pDeleteObj.Call(bmp)
-
-	pSelectObj.Call(memDC, bmp)
-	pBitBlt.Call(memDC, 0, 0, uintptr(w), uintptr(h), srcDC, 0, 0, srcCopy)
-
+	// 直接建 DIB 段，像素指针归我们所有：不再依赖 GetDIBits
 	bi := bmpInfo{}
 	bi.Hdr.Size = uint32(unsafe.Sizeof(bi.Hdr))
 	bi.Hdr.Width = int32(w)
@@ -88,13 +77,24 @@ func grabJPEG(maxW, quality int) ([]byte, error) {
 	bi.Hdr.Planes = 1
 	bi.Hdr.BitCount = 32
 	bi.Hdr.Compress = 0
+	bi.Hdr.SizeImg = uint32(w * h * 4)
 
-	buf := make([]byte, w*h*4)
-	r, _, _ := pGetDIBits.Call(memDC, bmp, 0, uintptr(h),
-		uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&bi)), 0)
-	if r == 0 {
-		return nil, errors.New("GetDIBits failed")
+	var bits unsafe.Pointer
+	bmp, _, _ := pCreateDIBSec.Call(srcDC, uintptr(unsafe.Pointer(&bi)), 0,
+		uintptr(unsafe.Pointer(&bits)), 0, 0)
+	if bmp == 0 || bits == nil {
+		return nil, errors.New("CreateDIBSection failed")
 	}
+	defer pDeleteObj.Call(bmp)
+
+	old, _, _ := pSelectObj.Call(memDC, bmp)
+	ok, _, _ := pBitBlt.Call(memDC, 0, 0, uintptr(w), uintptr(h), srcDC, 0, 0, srcCopy)
+	pSelectObj.Call(memDC, old)
+	if ok == 0 {
+		return nil, errors.New("BitBlt failed")
+	}
+
+	buf := unsafe.Slice((*byte)(bits), w*h*4)
 
 	tw := maxW
 	if tw <= 0 || tw > w {
@@ -114,9 +114,9 @@ func grabJPEG(maxW, quality int) ([]byte, error) {
 		for x := 0; x < tw; x++ {
 			p := so + int(float64(x)*sx)*4
 			q := do + x*4
-			img.Pix[q] = buf[p+2]
-			img.Pix[q+1] = buf[p+1]
-			img.Pix[q+2] = buf[p]
+			img.Pix[q] = buf[p+2]   // B -> R
+			img.Pix[q+1] = buf[p+1] // G
+			img.Pix[q+2] = buf[p]   // R -> B
 			img.Pix[q+3] = 255
 		}
 	}

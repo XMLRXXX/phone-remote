@@ -64,6 +64,14 @@ func keyOut(combo string) {
 	run(append([]string{"key", "--clearmodifiers"}, args...)...)
 }
 
+// textOut 在非 Windows 上只是尽力而为
+func textOut(s string) {
+	if s == "" {
+		return
+	}
+	run("type", "--clearmodifiers", s)
+}
+
 func itoa(v int) string {
 	if v == 0 {
 		return "0"
