@@ -58,15 +58,28 @@
   #typeSend{height:44px;padding:0 16px;border-radius:10px;border:0;background:#1d4ed8;color:#fff;
      font-size:15px;font-family:inherit;flex:none}
   #typeSend:active{background:#2563eb}
+  #clipper{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));
+     display:none;flex-direction:column;gap:7px;padding:9px;border-radius:14px;background:#111823;
+     border:1px solid #253347;box-shadow:0 -10px 34px rgba(0,0,0,.55);z-index:21}
+  #clipper.show{display:flex}
+  #clipText{width:100%;height:92px;resize:none;border-radius:10px;border:1px solid #253347;
+     background:#0b0e14;color:#e8eef7;font-size:14px;padding:9px 11px;font-family:inherit;
+     line-height:1.5;user-select:text;-webkit-user-select:text;touch-action:auto}
+  #clipText:focus{outline:none;border-color:#3b6ea8}
+  #clipper .cbtns{display:flex;gap:7px}
+  #clipper .cbtns button{flex:1;height:42px;border-radius:10px;border:0;font-size:14px;font-family:inherit}
+  #clipSend{background:#1d4ed8;color:#fff}
+  #clipGet{background:#1e293b;color:#cfd8e6;border:1px solid #2b3a4f}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
-    <span class="dot"></span><span class="title">已连接 · v1.5.1</span>
+    <span class="dot"></span><span class="title">已连接 · v1.5.2</span>
     <span class="spacer"></span>
     <button class="chip" id="typeBtn">打字</button>
     <button class="chip" id="holdBtn">按住</button>
+    <button class="chip" id="clipBtn">剪贴板</button>
     <button class="chip" id="srcBtn">看屏幕</button>
     <button class="chip" id="sensBtn">1.0×</button>
     <div class="mode">
@@ -99,6 +112,20 @@
     <button data-k="f11"><span class="big">⛶</span><small>全屏</small></button>
     <button data-k="pageup"><span class="big">⇡</span><small>上一页</small></button>
     <button data-k="pagedown"><span class="big">⇣</span><small>下一页</small></button>
+  </div>
+  <div class="row">
+    <button data-k="volumedown"><span class="big">−</span><small>音量−</small></button>
+    <button data-k="mute"><span class="big">🔇</span><small>静音</small></button>
+    <button data-k="volumeup"><span class="big">+</span><small>音量＋</small></button>
+    <button data-k="playpause"><span class="big">⏯</span><small>播放</small></button>
+  </div>
+</div>
+
+<div id="clipper">
+  <textarea id="clipText" placeholder="在这里粘贴/输入，点「发到电脑」就进电脑剪贴板；点「读电脑」把电脑剪贴板拉过来"></textarea>
+  <div class="cbtns">
+    <button id="clipGet">读电脑</button>
+    <button id="clipSend">发到电脑</button>
   </div>
 </div>
 
@@ -303,6 +330,29 @@ pad.addEventListener('touchend', e => {
 }, {passive:false});
 
 pad.addEventListener('touchcancel', () => { active = false; }, {passive:false});
+
+/* ---------- 剪贴板 ---------- */
+const clipper = document.getElementById('clipper');
+const clipText = document.getElementById('clipText');
+document.getElementById('clipBtn').addEventListener('click', () => {
+  clipper.classList.toggle('show');
+  if (clipper.classList.contains('show')) setTimeout(() => clipText.focus(), 60);
+});
+document.getElementById('clipSend').addEventListener('click', () => {
+  const v = clipText.value;
+  if (!v) { clipText.focus(); return; }
+  send({t:'clipset', k:v});
+  buzz(14);
+});
+document.getElementById('clipGet').addEventListener('click', async () => {
+  try {
+    const r = await fetch('/clip?t=' + Date.now(), {cache:'no-store'});
+    clipText.value = await r.text();
+    clipText.focus();
+    clipText.select();
+    buzz(12);
+  } catch(e) {}
+});
 
 // 「按住」是个开关：打开才按住左键，用来拖窗口 / 拖滚动条，用完再点一下松开
 const holdBtn = document.getElementById('holdBtn');

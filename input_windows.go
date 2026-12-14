@@ -21,7 +21,90 @@ var (
 	procSetPos    = user32.NewProc("SetCursorPos")
 	procMetric    = user32.NewProc("GetSystemMetrics")
 	procDPIAwar   = user32.NewProc("SetProcessDPIAware")
+
+	procOpenClip  = user32.NewProc("OpenClipboard")
+	procCloseClip = user32.NewProc("CloseClipboard")
+	procEmptyClip = user32.NewProc("EmptyClipboard")
+	procGetClip   = user32.NewProc("GetClipboardData")
+	procSetClip   = user32.NewProc("SetClipboardData")
+	procGlobalAlloc  = kernel32.NewProc("GlobalAlloc")
+	procGlobalLock   = kernel32.NewProc("GlobalLock")
+	procGlobalUnlock = kernel32.NewProc("GlobalUnlock")
+	procGlobalFree   = kernel32.NewProc("GlobalFree")
 )
+
+// ---------- 剪贴板 ----------
+
+const cfUnicodeText = 13
+
+func openClip(retries int) bool {
+	for i := 0; i < retries; i++ {
+		if r, _, _ := procOpenClip.Call(0); r != 0 {
+			return true
+		}
+		time.Sleep(30 * time.Millisecond) // 别的程序正占着，等一下再试
+	}
+	return false
+}
+
+// clipGet 把电脑剪贴板里的文字读出来
+func clipGet() string {
+	if !openClip(8) {
+		return ""
+	}
+	defer procCloseClip.Call()
+	h, _, _ := procGetClip.Call(cfUnicodeText)
+	if h == 0 {
+		return ""
+	}
+	p, _, _ := procGlobalLock.Call(h)
+	if p == 0 {
+		return ""
+	}
+	defer procGlobalUnlock.Call(h)
+	n := 0
+	for n < 2000000 {
+		if *(*uint16)(unsafe.Pointer(p + uintptr(n*2))) == 0 {
+			break
+		}
+		n++
+	}
+	if n == 0 {
+		return ""
+	}
+	buf := unsafe.Slice((*uint16)(unsafe.Pointer(p)), n)
+	return string(utf16.Decode(buf))
+}
+
+// clipSet 写电脑剪贴板
+func clipSet(text string) bool {
+	u := utf16.Encode([]rune(text))
+	u = append(u, 0)
+	size := len(u) * 2
+	h, _, _ := procGlobalAlloc.Call(0x0042, uintptr(size)) // GMEM_MOVEABLE|GMEM_ZEROINIT
+	if h == 0 {
+		return false
+	}
+	p, _, _ := procGlobalLock.Call(h)
+	if p == 0 {
+		procGlobalFree.Call(h)
+		return false
+	}
+	copy(unsafe.Slice((*uint16)(unsafe.Pointer(p)), len(u)), u)
+	procGlobalUnlock.Call(h)
+
+	if !openClip(8) {
+		procGlobalFree.Call(h)
+		return false
+	}
+	defer procCloseClip.Call()
+	procEmptyClip.Call()
+	if r, _, _ := procSetClip.Call(cfUnicodeText, h); r == 0 {
+		procGlobalFree.Call(h)
+		return false
+	}
+	return true // 交出去的内存归系统，不要再释放
+}
 
 func init() {
 	// 不做 DPI 感知的话，125% 缩放下抓屏和点击坐标都会错位
@@ -49,6 +132,12 @@ var keys = map[string]keyDef{
 	"alt":      {0x12, 0x38, false},
 	"comma":    {0xBC, 0x33, false},
 	"period":   {0xBE, 0x34, false},
+	"volumeup":   {0xAF, 0x00, false},
+	"volumedown": {0xAE, 0x00, false},
+	"mute":       {0xAD, 0x00, false},
+	"playpause":  {0xB3, 0x00, false},
+	"nexttrack":  {0xB0, 0x00, false},
+	"prevtrack":  {0xB1, 0x00, false},
 	"pageup":   {0x21, 0x49, true},
 	"pagedown": {0x22, 0x51, true},
 	"home":     {0x24, 0x47, true},

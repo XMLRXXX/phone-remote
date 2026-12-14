@@ -2,7 +2,10 @@
 
 package main
 
-import "os/exec"
+import (
+	"os/exec"
+	"strings"
+)
 
 const backendName = "其它系统(仅调试)"
 
@@ -28,6 +31,20 @@ func moveOut(dx, dy int) {
 
 func clickOut() {
 	run("click", "1")
+}
+
+func clipGet() string {
+	out, err := exec.Command("xclip", "-selection", "clipboard", "-o").Output()
+	if err != nil {
+		return ""
+	}
+	return string(out)
+}
+
+func clipSet(t string) bool {
+	c := exec.Command("xclip", "-selection", "clipboard")
+	c.Stdin = strings.NewReader(t)
+	return c.Run() == nil
 }
 
 func doubleClick()      { run("click", "--repeat", "2", "--delay", "60", "1") }

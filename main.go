@@ -50,6 +50,8 @@ func handle(m msg) {
 		mouseUp()
 	case "text":
 		textOut(m.K)
+	case "clipset":
+		clipSet(m.K)
 	}
 }
 
@@ -288,6 +290,15 @@ func main() {
 		w.Header().Set("Content-Type", "image/jpeg")
 		w.Header().Set("Cache-Control", "no-store, max-age=0")
 		w.Write(b)
+	})
+	// 读电脑剪贴板里的文字，手机那边拿去一贴
+	mux.HandleFunc("/clip", func(w http.ResponseWriter, r *http.Request) {
+		if !guard(w, r) {
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		io.WriteString(w, clipGet())
 	})
 	mux.HandleFunc("/api", func(w http.ResponseWriter, r *http.Request) {
 		if !guard(w, r) {
