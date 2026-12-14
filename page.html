@@ -44,6 +44,7 @@
   #hint .hint-line{font-size:clamp(11px,3vw,13px);color:#7b8ca3;letter-spacing:.5px}
   #hint .hint-line i{color:#55677e;font-style:normal;margin:0 4px}
   #hint .hint-dim{margin-top:clamp(8px,2vh,14px);font-size:clamp(10.5px,2.8vw,11.5px);color:#6b7d95;letter-spacing:.3px}
+  #hint .hint-warn{margin-top:clamp(4px,1vh,8px);font-size:clamp(10.5px,2.8vw,11.5px);color:#e0a44a;letter-spacing:.3px}
   #screen{position:absolute;inset:0;display:none;background:#000}
   #screen canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
   #load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
@@ -98,6 +99,14 @@
       opacity:0;transition:opacity .4s;pointer-events:none}
   #tip.show{opacity:1}
 
+  /* 顶部断线提示条：滑下来，不推布局、不占按钮位 */
+  #netbar{position:fixed;left:50%;top:calc(6px + env(safe-area-inset-top));transform:translate(-50%,-180%);
+      z-index:26;max-width:92%;padding:7px 14px;border-radius:11px;background:#7f1d1d;border:1px solid #b91c1c;
+      color:#fff;font-size:clamp(11.5px,3.1vw,13px);white-space:nowrap;
+      transition:transform .28s ease,background-color .2s,border-color .2s;pointer-events:none}
+  #netbar.show{transform:translate(-50%,0)}
+  #netbar.ok{background:#14532d;border-color:#15803d}
+
   /* 短屏（浏览器地址栏吃掉高度、老 640 屏）自动压扁 */
   @media (max-height:700px){
     .row button{height:clamp(44px,6.6vh,46px)}
@@ -107,7 +116,7 @@
   @media (max-height:600px){
     .row button{height:44px}
     .row button small{display:none}
-    #hint .hint-line{display:none}
+    #hint .hint-line,#hint .hint-warn{display:none}
   }
   /* 窄屏 320（iPhone SE 一代 / 老安卓） */
   @media (max-width:340px){
@@ -152,10 +161,11 @@
 </style>
 </head>
 <body>
+<div id="netbar">连接断了，正在重连…</div>
 <div id="app">
   <header>
     <div class="hrow">
-      <span class="dot"></span><span class="title">已连接 · v1.5.2.9</span>
+      <span class="dot" id="dot"></span><span class="title" id="connText">已连接 · v1.5.2.10</span>
       <span class="spacer"></span>
       <div class="mode" id="modeSeg">
         <button id="mPointer" class="on">指针</button>
@@ -218,7 +228,8 @@
       <li><b>300ms 内点两下</b>：双击</li>
       <li><b>长按不动 0.6 秒</b>：按住左键不放，这时移动手指就能<b>拖窗口、拖滚动条</b>，抬手松开</li>
       <li><b>上下滑</b>：滚轮（手势模式）</li>
-      <li><b>左右滑</b>：视频退 / 进 10 秒（手势模式）</li>
+      <li><b>左右滑</b>：退 / 进 10 秒（手势模式）；看小说、漫画时等于翻章、翻页</li>
+      <li><b>微信 / QQ 里别用</b>：会被它们要求「确保安全重新登录」，只拿来控浏览器、播放器、资源管理器最稳</li>
     </ul>
 
     <h4>三种模式（顶部开关切换，会记住）</h4>
@@ -242,6 +253,7 @@
     <ul>
       <li>↑ 上一条　↓ 下一条　← 退 10 秒　→ 进 10 秒</li>
       <li>␣ 暂停　⛶ 最大化　⏎ 确认　⎋ 返回</li>
+      <li><b>← / →（退 10 秒 / 进 10 秒）</b>：视频里是跳 10 秒；很多小说、漫画站把方向键绑成了上一章 / 下一页，同样能翻</li>
       <li>− 音量减　🔇 静音　+ 音量加　⏯ 播放/暂停</li>
       <li><b>按住不放会连发</b>（最大化键除外）</li>
       <li><b>⛶ 最大化</b>：点一下 = 前台窗口最大化 / 还原；<b>按住 0.5 秒</b> = 给浏览器发 F11 真全屏</li>
@@ -259,6 +271,7 @@
       <li>手机浏览器打开 <b>http://地址:端口/ping</b>，显示 ok 说明网络通，问题在配对码或页面缓存</li>
       <li>一直转圈 = 防火墙拦了，右键「以管理员身份运行」重开</li>
       <li>版本号对不上 = 手机还加载着旧页面，下拉刷新一次</li>
+      <li><b>顶部绿点变红</b> = 跟电脑断了（电脑休眠、程序关了、Wi-Fi 断了），页面每 3 秒自动重连，连上会自己变绿</li>
     </ul>
 
     <button id="helpClose">知道了</button>
@@ -321,6 +334,60 @@ function send(o){
                  headers:{'Content-Type':'application/json'}}).catch(()=>{});
 }
 function buzz(ms){ if (navigator.vibrate) navigator.vibrate(ms || 6); }
+
+/* ---------- 断线检测：每 3 秒问一次电脑，连续两次没回才算断 ---------- */
+const PAGE_VER  = '1.5.2.10';
+const dotEl     = document.getElementById('dot');
+const connText  = document.getElementById('connText');
+const netbar    = document.getElementById('netbar');
+let netFails = 0, netDown = false, verWarned = false;
+
+function paintNet(down){
+  if (down === netDown) return;
+  netDown = down;
+  dotEl.style.background = down ? '#ef4444' : '#22c55e';
+  dotEl.style.boxShadow  = down ? '0 0 8px #ef4444' : '0 0 8px #22c55e';
+  connText.textContent   = (down ? '已断开' : '已连接') + ' · v' + PAGE_VER;
+  if (down){
+    netbar.textContent = '连接断了，正在重连…';
+    netbar.classList.remove('ok');
+    netbar.classList.add('show');
+  } else {
+    netbar.textContent = '已重新连上';
+    netbar.classList.add('ok', 'show');
+    setTimeout(() => netbar.classList.remove('show'), 1200);
+  }
+}
+
+async function pingOnce(){
+  const ctl = new AbortController();
+  const to  = setTimeout(() => ctl.abort(), 2000);
+  try {
+    const r = await fetch('/ping?t=' + Date.now(), {cache:'no-store', signal: ctl.signal});
+    if (!r.ok) return null;
+    return (await r.text()).trim();          // 电脑回的是 "ok 1.5.2.10"
+  } catch(e) { return null; }
+  finally { clearTimeout(to); }
+}
+
+async function beat(){
+  const pong = await pingOnce();
+  if (pong === null){
+    netFails++;
+    if (netFails >= 2) paintNet(true);       // 一次丢包不算断，两次才变红
+  } else {
+    netFails = 0;
+    paintNet(false);
+    const srv = pong.split(/\s+/)[1] || '';
+    if (srv && srv !== PAGE_VER && !verWarned){
+      verWarned = true;
+      showTip('电脑端已经是 v' + srv + '，下拉刷新一下页面', 5000);
+    }
+  }
+  setTimeout(beat, 3000);
+}
+beat();
+window.addEventListener('offline', () => paintNet(true));   // 手机自己断网，立刻变红
 
 const segBtns = {pointer: document.getElementById('mPointer'),
                  gesture: document.getElementById('mGesture'),
@@ -533,10 +600,12 @@ const HINTS = {
     <div class="hint-line">滑动 <i>·</i> 移动光标</div>
     <div class="hint-line">轻点 <i>·</i> 单击　两下轻点 <i>·</i> 双击</div>
     <div class="hint-line">长按 0.6 秒 <i>·</i> 按住左键，可拖窗口</div>
-    <div class="hint-dim">右上角 1.0×–4.0× 调光标快慢</div>`,
+    <div class="hint-dim">右上角 1.0×–4.0× 调光标快慢</div>
+    <div class="hint-warn">微信 / QQ 会弹安全验证，别控它俩</div>`,
   gesture: `<div class="hint-title">手势模式 · 整块区域是手势板</div>
     <div class="hint-line">上下滑 <i>·</i> 滚轮（刷抖音切视频）</div>
     <div class="hint-line">左右滑 <i>·</i> 退 / 进 10 秒</div>
+    <div class="hint-line">看小说、漫画时 <i>·</i> 当翻章翻页</div>
     <div class="hint-line">轻点 <i>·</i> 单击</div>
     <div class="hint-dim">要移动鼠标，点顶部「指针」</div>`
 };
