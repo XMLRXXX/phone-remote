@@ -170,6 +170,12 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
 「代码混淆器 / HEUR:VirTool/Obfuscator」判成加壳木马，火绒实测会当场删文件。留着符号表体积大 2.6MB，
 但不会被误杀。
 
+## 发版规则
+
+- Release 标题**只写版本号**（`v1.5.2.5`），不加描述——会在列表里被截断。
+- 改了什么写进 `CHANGELOG.md`，Release 正文直接取对应版本的这一段。
+- 每次改动 `+0.0.0.1`，页面版本 chip、exe 文件属性、git tag 三处必须一致。
+
 ## 几点说明
 
 - 只支持 Windows 10/11 64 位，抓屏走 GDI，抓的是主显示器
