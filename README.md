@@ -2,7 +2,7 @@
 
 躺床上刷抖音用的。手机当电脑的键盘鼠标，不用起身。
 
-Windows 单文件 exe，9.0MB。手机不装 App，扫个码就能用。
+Windows 单文件 exe，9.5MB。手机不装 App，扫个码就能用。
 
 电脑端是一个正经窗口（WebView2），不是黑乎乎的控制台：二维码、地址、配对码、连接状态、运行记录都在一屏里。右下角托盘常驻，右键有菜单。
 
@@ -10,6 +10,8 @@ Windows 单文件 exe，9.0MB。手机不装 App，扫个码就能用。
 [![downloads](https://img.shields.io/github/downloads/XMLRXXX/phone-remote/total?label=downloads)](https://github.com/XMLRXXX/phone-remote/releases)
 [![platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6)](https://github.com/XMLRXXX/phone-remote/releases/latest)
 [![license](https://img.shields.io/github/license/XMLRXXX/phone-remote?label=license)](LICENSE)
+
+> 同系列：[ChatClean 对话清洗](https://github.com/XMLRXXX/chat-clean) · [FrameGrab 视频抽帧](https://github.com/XMLRXXX/frame-grab)
 
 <img src="docs/screenshot-desktop.png" width="520" alt="电脑端窗口"> <img src="docs/screenshot.png" width="240" alt="手机端界面">
 
@@ -210,7 +212,7 @@ Windows 单文件 exe，9.0MB。手机不装 App，扫个码就能用。
 go mod tidy
 goversioninfo -64 -o rsrc_windows_amd64.syso -icon icon.ico -manifest app.manifest versioninfo.json
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
-  go build -trimpath -ldflags "-H=windowsgui -X main.version=1.6.0" -o PhoneRemote.exe .
+  go build -trimpath -ldflags "-H=windowsgui -X main.version=1.7.0" -o PhoneRemote.exe .
 ```
 
 - 只有两个依赖：`github.com/jchv/go-webview2`（窗口）和 `golang.org/x/sys`（注册表读 WebView2 版本），都是纯 Go，不需要 CGO。
@@ -221,27 +223,9 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
 「代码混淆器 / HEUR:VirTool/Obfuscator」判成加壳木马，火绒实测会当场删文件。留着符号表体积大 2.6MB，
 但不会被误杀。
 
-## 界面规范
+## 开发与发版
 
-按钮、字号、对比度按 `.user_skills/mobile-ui-design` 走，几个硬指标：
-
-- 触控目标 ≥ 44×44px，短屏压缩高度也不低于 44
-- 正文对比度 ≥ 4.5:1（深色底最容易踩，弱文字统一用 `#8ea0b8` 这一档）
-- 状态不能只靠颜色，选中态额外加字重
-- 细节见技能文件，改界面前先读一遍
-
-## 发版规则
-
-- Release 标题**只写版本号**（`v1.5.3`），不加描述——会在列表里被截断。
-- 改了什么写进 `CHANGELOG.md`，Release 正文直接取对应版本的这一段。
-- 版本号三段 `主.次.修`（SemVer）：只改行为/界面/修 bug → 修 +1（1.5.3 → 1.5.4）；加功能 → 次 +1、修归零（1.6.0）；大改重做 → 主 +1（2.0.0）。
-  `1.5.2.x` 那套四段是早期"改一下加一位"的写法，不符合标准，历史 tag 留着不动，从 `1.5.3` 起统一三段。
-  页面版本 chip、exe 文件属性、git tag 三处必须一致。
-- 每个 Release 都附 `SHA256SUMS.txt`（一行一个「哈希 + 文件名」）。下载后想确认文件没坏、没被换过，在本机跑：
-  ```powershell
-  Get-FileHash .\PhoneRemote.exe -Algorithm SHA256
-  ```
-  把输出的哈希和 `SHA256SUMS.txt` 里那行对一下，一致就没问题。
+只做维护时才需要看：界面硬指标（触控 44px、对比度、状态不只靠颜色）、发版流程与版本号规则、SHA256SUMS 的用法，都整理在 [docs/dev-notes.md](docs/dev-notes.md)。
 
 ## 几点说明
 
@@ -249,6 +233,10 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
 - **微信 / QQ 控制不了**：它们有输入风控，模拟键鼠会被判定环境异常，要求"确保安全重新登录"。这是微信那边的检测，工具侧绕不过去，只建议控浏览器、播放器这类普通窗口
 - **有配对码**：每次启动随机生成 6 位；同一个 Wi-Fi 下别人不知道码就控制不了你的鼠标
 - 关掉窗口就停了（托盘图标一起消失），不写注册表、不装服务，删掉 exe 就是卸载
+
+## 更新日志
+
+每个版本改了什么见 [CHANGELOG.md](CHANGELOG.md)，历史版本与下载在 [Releases](https://github.com/XMLRXXX/phone-remote/releases)。
 
 ## License
 

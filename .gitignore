@@ -2,3 +2,7 @@
 *.exe
 /test
 *-test
+
+# 编译产物
+out/
+*.zip
