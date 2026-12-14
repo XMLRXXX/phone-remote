@@ -4,13 +4,13 @@
       "Major": 1,
       "Minor": 5,
       "Patch": 2,
-      "Build": 8
+      "Build": 9
     },
     "ProductVersion": {
       "Major": 1,
       "Minor": 5,
       "Patch": 2,
-      "Build": 8
+      "Build": 9
     },
     "FileFlagsMask": "63",
     "FileFlags": "0",
@@ -22,12 +22,12 @@
     "Comments": "手机浏览器遥控电脑鼠标键盘",
     "CompanyName": "TinyTools",
     "FileDescription": "PhoneRemote 手机遥控",
-    "FileVersion": "1.5.2.8",
+    "FileVersion": "1.5.2.9",
     "InternalName": "PhoneRemote",
     "LegalCopyright": "Copyright (C) 2026 TinyTools",
     "OriginalFilename": "PhoneRemote.exe",
     "ProductName": "PhoneRemote",
-    "ProductVersion": "1.5.2.8"
+    "ProductVersion": "1.5.2.9"
   },
   "VarFileInfo": {
     "Translation": {

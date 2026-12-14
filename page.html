@@ -85,7 +85,11 @@
       transition:transform .12s ease,background-color .12s ease}
   body.dy #pauseBtn{display:flex}
   #pauseBtn i{display:block;width:5px;height:18px;border-radius:2px;background:#cfd8e6}
-  #pauseBtn:active{background:#22304a;transform:translate(-50%,-50%) scale(.94)}
+  #pauseBtn.pressing{background:#25334a;border-color:#4d7fc0;
+      transform:translate(-50%,-50%) scale(.9);
+      box-shadow:0 2px 8px rgba(0,0,0,.6),inset 0 0 0 1px rgba(37,99,235,.35)}
+  #pauseBtn{transition:transform .1s ease-out,background-color .1s ease-out,border-color .1s ease-out,box-shadow .1s ease-out;
+      touch-action:manipulation}
   @media (max-width:340px){ #pauseBtn{width:48px;height:48px} #pauseBtn i{height:16px;width:4px} }
   /* 首次进指针模式的一次性提示 */
   #tip{position:absolute;left:50%;bottom:clamp(16px,5vh,30px);transform:translateX(-50%);z-index:4;
@@ -151,7 +155,7 @@
 <div id="app">
   <header>
     <div class="hrow">
-      <span class="dot"></span><span class="title">已连接 · v1.5.2.8</span>
+      <span class="dot"></span><span class="title">已连接 · v1.5.2.9</span>
       <span class="spacer"></span>
       <div class="mode" id="modeSeg">
         <button id="mPointer" class="on">指针</button>
@@ -221,7 +225,8 @@
     <ul>
       <li><b>指针</b>（默认）：整块区域当触控板，<b>滑动 = 移动光标</b>；轻点=单击，两下=双击；长按 0.6 秒=按住左键，可拖窗口、拖滚动条；右上角 1.0×–4.0× 调快慢</li>
       <li><b>手势</b>：上下滑=滚轮（刷抖音切视频），左右滑=退 / 进 10 秒；轻点=单击</li>
-      <li><b>刷抖音</b>：整屏只剩 ↑ 上一条、↓ 下一条、← 退 10 秒、→ 进 10 秒四个大键，按住连发；点顶部「指针」或「手势」直接切回去</li>
+      <li><b>刷抖音</b>：整屏只剩 ↑ 上一条、↓ 下一条、← 退 10 秒、→ 进 10 秒四个大键，按住连发；中间圆形键是暂停/播放，点一下就行</li>
+      <li><b>刷抖音</b>里点顶部「指针」或「手势」直接切回去，不用找退出</li>
       <li>灵敏度只对指针和手势有用，刷抖音模式里不显示</li>
       <li><b>顶部「按住」开关</b>：需要一直按住左键（连续拖）时用它，再点一下「松开」</li>
     </ul>
@@ -452,7 +457,6 @@ pad.addEventListener('touchstart', e => {
   sx = lx = t.clientX; sy = ly = t.clientY;
   accY = accX = 0; pAccX = pAccY = 0; moved = 0; t0 = Date.now(); active = true;
   dragging = false;
-  hint.style.opacity = 0; clearTimeout(hintFade);
   if (mode === 'pointer') {                     // 指针模式：按住 600ms 不动 = 按住左键（拖窗口用）
     pressTimer = setTimeout(() => {
       pressTimer = null;
@@ -536,13 +540,10 @@ const HINTS = {
     <div class="hint-line">轻点 <i>·</i> 单击</div>
     <div class="hint-dim">要移动鼠标，点顶部「指针」</div>`
 };
-let hintFade = null;
 function refreshHint(){
   if (mode === 'dy') { hint.style.opacity = 0; return; }
   hint.innerHTML = HINTS[mode] || '';
-  hint.style.opacity = 1;
-  clearTimeout(hintFade);
-  hintFade = setTimeout(() => { hint.style.opacity = 0; }, 6000);
+  hint.style.opacity = 1;      // 常驻，不再自动淡出
 }
 
 /* ---------- 启动时套用模式 ---------- */
@@ -602,12 +603,48 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && hol
 
 /* ---------- 中间暂停键：点一下就发空格，不做连发 ---------- */
 const pauseBtn = document.getElementById('pauseBtn');
-pauseBtn.addEventListener('touchstart', e => { e.preventDefault(); }, {passive:false});
-pauseBtn.addEventListener('touchend', e => {
-  e.preventDefault();
+let pStart = null, pMoved = 0, pLast = 0, lastTouch = 0;
+const pOn  = () => pauseBtn.classList.add('pressing');
+const pOff = () => pauseBtn.classList.remove('pressing');
+
+function firePause(){
+  const now = Date.now();
+  if (now - pLast < 180) return;      // 连点两下只发一次，别让电脑当成双击
+  pLast = now;
   send({t:'key', k:'space'});
   buzz(14);
+}
+
+pauseBtn.addEventListener('touchstart', e => {
+  e.preventDefault(); e.stopPropagation();
+  lastTouch = Date.now();
+  const t = e.touches[0];
+  pStart = {x: t.clientX, y: t.clientY}; pMoved = 0;
+  pOn();
 }, {passive:false});
+
+pauseBtn.addEventListener('touchmove', e => {
+  if (!pStart) return;
+  const t = e.touches[0];
+  pMoved = Math.max(pMoved, Math.abs(t.clientX - pStart.x) + Math.abs(t.clientY - pStart.y));
+}, {passive:true});
+
+pauseBtn.addEventListener('touchend', e => {
+  e.preventDefault(); e.stopPropagation();
+  pOff();
+  const ok = pStart && pMoved < 20;      // 手指滑开超过 20px 当误触，不发
+  pStart = null;
+  if (ok) firePause();
+}, {passive:false});
+
+pauseBtn.addEventListener('touchcancel', () => { pStart = null; pOff(); });
+
+// 桌面上用鼠标调试也能触发
+pauseBtn.addEventListener('mousedown', e => { if (Date.now() - lastTouch > 800) pOn(); });
+pauseBtn.addEventListener('mouseup', e => {
+  if (Date.now() - lastTouch > 800) { pOff(); firePause(); }
+});
+pauseBtn.addEventListener('mouseleave', pOff);
 
 /* ---------- 底部按键：按住连发 ---------- */
 document.querySelectorAll('[data-k]').forEach(btn => {
