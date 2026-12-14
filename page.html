@@ -40,6 +40,7 @@
         align-items:center;justify-content:center;gap:6px;color:#3d4a5e;
         font-size:clamp(11px,3vw,13px);pointer-events:none;transition:opacity .35s;text-align:center;line-height:1.8}
   #hint b{font-size:clamp(13px,3.6vw,15px);color:#4d5c73;font-weight:600}
+  #hint .hint-title{font-size:clamp(12px,3.2vw,14px);color:#4f6a91;letter-spacing:.6px}
   #hint .hint-line{font-size:clamp(11px,3vw,13px);color:#43536b;letter-spacing:.5px}
   #hint .hint-line i{color:#2a3547;font-style:normal;margin:0 4px}
   #hint .hint-dim{margin-top:clamp(8px,2vh,14px);font-size:clamp(9.5px,2.6vw,11px);color:#2f3b4d;letter-spacing:.3px}
@@ -57,27 +58,30 @@
   .big{font-size:clamp(14px,4.4vw,18px);line-height:1}
 
 
-  /* 刷抖音模式：整屏只剩上下箭头 + 快退/快进 */
-  #dy{position:fixed;inset:0;z-index:25;display:none;flex-direction:column;
-      gap:clamp(6px,1.6vw,10px);background:#0b0e14;
-      padding:6px;padding-top:calc(6px + env(safe-area-inset-top));
-      padding-bottom:calc(6px + env(safe-area-inset-bottom))}
-  body.dy #dy{display:flex}
-  #dy .dyhead{display:flex;align-items:center;gap:8px;padding:0 2px}
-  #dy .dytitle{font-size:clamp(11px,3vw,13px);color:#7f8da3;letter-spacing:.4px}
-  #dy .dygrid{flex:1;display:grid;grid-template-columns:1fr 1fr;
-      grid-template-rows:1fr 1fr;gap:clamp(6px,1.6vw,10px);min-height:0}
-  #dy .dykey{border:1px solid #222b39;background:#151b25;border-radius:clamp(12px,3.4vw,18px);
+  /* 三段模式开关：选中的那格蓝底白字，一眼能看出当前在哪个模式 */
+  .mode button.on{background:#1d4ed8;color:#fff}
+  #sensBtn.hide{display:none}
+
+  /* 刷抖音模式：整屏只剩四个大键 */
+  #dyGrid{display:none;flex:1;min-height:0;grid-template-columns:1fr 1fr;
+      grid-template-rows:1fr 1fr;gap:clamp(6px,1.6vw,10px);margin-top:clamp(4px,.9vh,8px)}
+  body.dy #dyGrid{display:grid}
+  body.dy #pad,body.dy .row,body.dy .hrow.chips{display:none}
+  #dyGrid .dykey{border:1px solid #222b39;background:#151b25;border-radius:clamp(12px,3.4vw,18px);
       color:#cfd8e6;display:flex;flex-direction:column;align-items:center;justify-content:center;
       gap:clamp(4px,1.2vw,8px);font-family:inherit;min-width:0}
-  #dy .dykey .big{font-size:clamp(54px,21vw,104px);line-height:1}
-  #dy .dykey small{font-size:clamp(12px,3.4vw,15px);color:#8b98ad;letter-spacing:.5px}
-  #dy .dykey:active{background:#22304a;border-color:#3b6ea8;color:#fff}
-  #dy .dykey.main{border-color:#2f5c94;background:#16213a}
-  #dy .dykey.main small{color:#9dc0ea}
-  #dy .dyexit{border:1px solid #222a36;background:#161b24;color:#8b98ad;font-family:inherit;
-      font-size:clamp(11px,3vw,12.5px);padding:clamp(5px,1.3vw,7px) clamp(9px,2.4vw,11px);
-      border-radius:8px;white-space:nowrap}
+  #dyGrid .dykey .big{font-size:clamp(54px,21vw,104px);line-height:1}
+  #dyGrid .dykey small{font-size:clamp(12px,3.4vw,15px);color:#8b98ad;letter-spacing:.5px}
+  #dyGrid .dykey:active{background:#22304a;border-color:#3b6ea8;color:#fff}
+  #dyGrid .dykey.main{border-color:#2f5c94;background:#16213a}
+  #dyGrid .dykey.main small{color:#9dc0ea}
+
+  /* 首次进指针模式的一次性提示 */
+  #tip{position:absolute;left:50%;bottom:clamp(16px,5vh,30px);transform:translateX(-50%);z-index:4;
+      max-width:82%;padding:10px 14px;border-radius:12px;background:rgba(29,78,216,.94);
+      color:#fff;font-size:clamp(11.5px,3.1vw,13px);line-height:1.6;text-align:center;
+      opacity:0;transition:opacity .4s;pointer-events:none}
+  #tip.show{opacity:1}
 
   /* 短屏（浏览器地址栏吃掉高度、老 640 屏）自动压扁 */
   @media (max-height:700px){
@@ -136,11 +140,12 @@
 <div id="app">
   <header>
     <div class="hrow">
-      <span class="dot"></span><span class="title">已连接 · v1.5.2.6</span>
+      <span class="dot"></span><span class="title">已连接 · v1.5.2.7</span>
       <span class="spacer"></span>
-      <div class="mode">
-        <button id="m1" class="on">手势</button>
-        <button id="m2">指针</button>
+      <div class="mode" id="modeSeg">
+        <button id="mPointer" class="on">指针</button>
+        <button id="mGesture">手势</button>
+        <button id="mDy">刷抖音</button>
       </div>
       <button class="chip" id="sensBtn">1.0×</button>
     </div>
@@ -149,19 +154,13 @@
       <button class="chip" id="holdBtn">按住</button>
       <button class="chip" id="clipBtn">剪贴板</button>
       <button class="chip" id="srcBtn">看屏幕</button>
-      <button class="chip" id="dyBtn">抖音</button>
       <button class="chip" id="helpBtn">说明</button>
     </div>
   </header>
 
   <div id="pad">
-    <div id="hint">
-      <div class="hint-line">上下滑 <i>·</i> 滚轮</div>
-      <div class="hint-line">左右滑 <i>·</i> 退/进 10 秒</div>
-      <div class="hint-line">轻点 <i>·</i> 单击　两下轻点 <i>·</i> 双击</div>
-      <div class="hint-line">长按不动 0.6 秒 <i>·</i> 按住左键，可拖窗口</div>
-      <div class="hint-dim">指针模式：滑动移动光标，长按一样能拖</div>
-    </div>
+    <div id="hint"></div>
+    <div id="tip"></div>
     <div id="screen">
       <canvas id="shotCv"></canvas>
       <div id="load">连接画面…</div>
@@ -186,20 +185,13 @@
     <button data-k="volumeup"><span class="big">+</span><small>音量＋</small></button>
     <button data-k="playpause"><span class="big">⏯</span><small>播放</small></button>
   </div>
-</div>
 
-<div id="dy">
-  <div class="dyhead">
-    <span class="dytitle">刷抖音模式 · 只留四个键</span>
-    <span class="spacer"></span>
-    <button class="dyexit" id="dyExit">退出</button>
-  </div>
-  <div class="dygrid">
-    <button class="dykey" data-k="up"><span class="big">↑</span><small>上一条</small></button>
-    <button class="dykey main" data-k="down"><span class="big">↓</span><small>下一条</small></button>
-    <button class="dykey" data-k="left"><span class="big">←</span><small>退 10 秒</small></button>
-    <button class="dykey" data-k="right"><span class="big">→</span><small>进 10 秒</small></button>
-  </div>
+  <div id="dyGrid">
+      <button class="dykey" data-k="up"><span class="big">↑</span><small>上一条</small></button>
+      <button class="dykey main" data-k="down"><span class="big">↓</span><small>下一条</small></button>
+      <button class="dykey" data-k="left"><span class="big">←</span><small>退 10 秒</small></button>
+      <button class="dykey" data-k="right"><span class="big">→</span><small>进 10 秒</small></button>
+    </div>
 </div>
 
 <div id="help">
@@ -213,20 +205,13 @@
       <li><b>左右滑</b>：视频退 / 进 10 秒（手势模式）</li>
     </ul>
 
-    <h4>刷抖音模式</h4>
+    <h4>三种模式（顶部开关切换，会记住）</h4>
     <ul>
-      <li>点顶部「<b>抖音</b>」，整屏只剩 ↑ 上一条、↓ 下一条、← 退 10 秒、→ 进 10 秒</li>
-      <li>四个键都<b>按住连发</b>，刷视频按住 ↓ 不放就行</li>
-      <li>退出点右上角「<b>退出</b>」，或者再点一次顶部「抖音」</li>
-      <li>模式会记住，下次打开还是这个界面；要回完整键盘点「退出」</li>
-    </ul>
-
-    <h4>指针模式</h4>
-    <ul>
-      <li><b>滑动</b>：移动光标；右上角 <b>1.0×–4.0×</b> 调快慢</li>
-      <li><b>轻点</b>：单击；<b>点两下</b>：双击</li>
-      <li><b>长按 0.6 秒</b>：同样能按住左键拖拽</li>
-      <li><b>顶部「按住」开关</b>：需要一直按住不放（连续拖）时用它，再点一下「松开」</li>
+      <li><b>指针</b>（默认）：整块区域当触控板，<b>滑动 = 移动光标</b>；轻点=单击，两下=双击；长按 0.6 秒=按住左键，可拖窗口、拖滚动条；右上角 1.0×–4.0× 调快慢</li>
+      <li><b>手势</b>：上下滑=滚轮（刷抖音切视频），左右滑=退 / 进 10 秒；轻点=单击</li>
+      <li><b>刷抖音</b>：整屏只剩 ↑ 上一条、↓ 下一条、← 退 10 秒、→ 进 10 秒四个大键，按住连发；点顶部「指针」或「手势」直接切回去</li>
+      <li>灵敏度只对指针和手势有用，刷抖音模式里不显示</li>
+      <li><b>顶部「按住」开关</b>：需要一直按住左键（连续拖）时用它，再点一下「松开」</li>
     </ul>
 
     <h4>看屏幕 / 打字 / 剪贴板</h4>
@@ -286,7 +271,10 @@ const shotCtx = shotCv.getContext('2d');
 const srcBtn = document.getElementById('srcBtn');
 const sensBtn = document.getElementById('sensBtn');
 
-let mode = 'gesture';      // gesture | pointer
+// 三种模式：pointer 指针 / gesture 手势 / dy 刷抖音。默认指针
+let mode = localStorage.getItem('mode') || (localStorage.getItem('dy') === '1' ? 'dy' : 'pointer');
+if (!['pointer','gesture','dy'].includes(mode)) mode = 'pointer';
+let lastMode = (mode === 'dy') ? 'gesture' : mode;   // 从刷抖音切回来时回到哪个模式
 let viewing = false;       // 看屏幕模式
 let paused = false;        // 画面暂停刷新
 
@@ -300,6 +288,7 @@ if (isNaN(pli) || pli < 0 || pli >= PLEVELS.length) pli = 2;
 const applySens = () => {
   const v = mode === 'pointer' ? PLEVELS[pli] : LEVELS[li];
   sensBtn.textContent = v.toFixed(1) + '×';
+  sensBtn.classList.toggle('hide', mode === 'dy');
 };
 applySens();
 sensBtn.addEventListener('click', () => {
@@ -316,15 +305,36 @@ function send(o){
 }
 function buzz(ms){ if (navigator.vibrate) navigator.vibrate(ms || 6); }
 
-document.getElementById('m1').onclick = () => setMode('gesture');
-document.getElementById('m2').onclick = () => setMode('pointer');
-function setMode(m){
+const segBtns = {pointer: document.getElementById('mPointer'),
+                 gesture: document.getElementById('mGesture'),
+                 dy:      document.getElementById('mDy')};
+Object.keys(segBtns).forEach(k => segBtns[k].onclick = () => setMode(k));
+
+let tipTimer = null;
+function showTip(text, ms){
+  const tip = document.getElementById('tip');
+  tip.textContent = text;
+  tip.classList.add('show');
+  clearTimeout(tipTimer);
+  if (ms) tipTimer = setTimeout(() => tip.classList.remove('show'), ms);
+}
+
+function setMode(m, silent){
+  if (m === 'dy') { if (mode !== 'dy') lastMode = mode; }
   mode = m;
-  document.getElementById('m1').classList.toggle('on', m === 'gesture');
-  document.getElementById('m2').classList.toggle('on', m === 'pointer');
-  hint.style.opacity = 0;
+  localStorage.setItem('mode', m);
+  document.body.classList.toggle('dy', m === 'dy');
+  Object.keys(segBtns).forEach(k => segBtns[k].classList.toggle('on', k === m));
   pad.classList.toggle('pointer', m === 'pointer');
   applySens();
+  refreshHint();
+  if (!silent){
+    buzz(10);
+    if (m === 'pointer' && !localStorage.getItem('tipPointer')){
+      localStorage.setItem('tipPointer', '1');
+      showTip('指针模式：滑动 = 移动光标；要刷视频就点「手势」', 3000);
+    }
+  }
 }
 
 /* ---------- 打字 ---------- */
@@ -427,6 +437,7 @@ pad.addEventListener('touchstart', e => {
   sx = lx = t.clientX; sy = ly = t.clientY;
   accY = accX = 0; pAccX = pAccY = 0; moved = 0; t0 = Date.now(); active = true;
   dragging = false;
+  hint.style.opacity = 0; clearTimeout(hintFade);
   if (mode === 'pointer') {                     // 指针模式：按住 600ms 不动 = 按住左键（拖窗口用）
     pressTimer = setTimeout(() => {
       pressTimer = null;
@@ -497,6 +508,36 @@ pad.addEventListener('touchend', e => {
 
 
 
+/* 手势区中间那几行提示跟着模式换 */
+const HINTS = {
+  pointer: `<div class="hint-title">指针模式 · 整块区域是触控板</div>
+    <div class="hint-line">滑动 <i>·</i> 移动光标</div>
+    <div class="hint-line">轻点 <i>·</i> 单击　两下轻点 <i>·</i> 双击</div>
+    <div class="hint-line">长按 0.6 秒 <i>·</i> 按住左键，可拖窗口</div>
+    <div class="hint-dim">右上角 1.0×–4.0× 调光标快慢</div>`,
+  gesture: `<div class="hint-title">手势模式 · 整块区域是手势板</div>
+    <div class="hint-line">上下滑 <i>·</i> 滚轮（刷抖音切视频）</div>
+    <div class="hint-line">左右滑 <i>·</i> 退 / 进 10 秒</div>
+    <div class="hint-line">轻点 <i>·</i> 单击</div>
+    <div class="hint-dim">要移动鼠标，点顶部「指针」</div>`
+};
+let hintFade = null;
+function refreshHint(){
+  if (mode === 'dy') { hint.style.opacity = 0; return; }
+  hint.innerHTML = HINTS[mode] || '';
+  hint.style.opacity = 1;
+  clearTimeout(hintFade);
+  hintFade = setTimeout(() => { hint.style.opacity = 0; }, 6000);
+}
+
+/* ---------- 启动时套用模式 ---------- */
+setMode(mode, true);
+if (mode === 'pointer' && !localStorage.getItem('tipPointer')){
+  localStorage.setItem('tipPointer', '1');
+  setTimeout(() => showTip('指针模式：滑动 = 移动光标；要刷视频就点「手势」', 3000), 400);
+}
+
+
 /* ---------- 说明面板 ---------- */
 const helpBox = document.getElementById('help');
 document.getElementById('helpBtn').addEventListener('click', () => {
@@ -543,19 +584,6 @@ holdBtn.addEventListener('click', () => { setHold(!holding); buzz(12); });
 // 切后台、关页面时别把左键卡在按下状态
 window.addEventListener('blur', () => { if (holding) setHold(false); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && holding) setHold(false); });
-
-/* ---------- 刷抖音模式 ---------- */
-const dyBtn  = document.getElementById('dyBtn');
-const dyExit = document.getElementById('dyExit');
-function setDy(on){
-  document.body.classList.toggle('dy', on);
-  dyBtn.classList.toggle('on', on);
-  localStorage.setItem('dy', on ? '1' : '0');
-  buzz(10);
-}
-dyBtn.addEventListener('click', () => setDy(!document.body.classList.contains('dy')));
-dyExit.addEventListener('click', () => setDy(false));
-if (localStorage.getItem('dy') === '1') { document.body.classList.add('dy'); dyBtn.classList.add('on'); }
 
 /* ---------- 底部按键：按住连发 ---------- */
 document.querySelectorAll('[data-k]').forEach(btn => {
