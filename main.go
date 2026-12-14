@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"time"
 
-	qrcode "github.com/skip2/go-qrcode"
 )
 
 //go:embed page.html
@@ -43,6 +42,10 @@ func handle(m msg) {
 		clickOut()
 	case "tap":
 		clickAt(m.X, m.Y)
+	case "down":
+		mouseDown()
+	case "up":
+		mouseUp()
 	case "text":
 		textOut(m.K)
 	}
@@ -196,6 +199,14 @@ func main() {
 		return
 	}
 
+	setConsoleTitle("手机遥控 · PhoneRemote v" + version)
+
+	go func() {
+		for range time.Tick(time.Second) {
+			forceUpIfStale()
+		}
+	}()
+
 	page, _ := pageFS.ReadFile("page.html")
 	token := newToken()
 
@@ -322,13 +333,8 @@ func main() {
 		fmt.Println("     " + color("1;36", url))
 		fmt.Println()
 		fmt.Println("  配对码：" + color("1;33", token))
-		fmt.Println("  （扫下面这个码就不用输配对码）")
+		fmt.Println("  手机打开地址后填这 6 位数字就行")
 		fmt.Println()
-		if qr, e := qrcode.New(url+"?k="+token, qrcode.Low); e == nil {
-			qr.DisableBorder = true
-			fmt.Println(qr.ToSmallString(false))
-			fmt.Println()
-		}
 	} else {
 		fmt.Println("  [!] 没找到可用的局域网 IP，确认电脑连着 Wi-Fi 或网线")
 		fmt.Println()
@@ -353,7 +359,11 @@ func main() {
 		fmt.Println()
 	}
 	fmt.Println("  手机必须和电脑连同一个 Wi-Fi（别连访客网络）")
+	fmt.Println("  指针模式下按住屏幕 = 按住左键，可以拖窗口、拖滚动条")
 	fmt.Println("  右上角「打字」可以把手机里的中文直接打进电脑")
+	fmt.Println("  微信/QQ 里操作用不了：它们会判定环境异常，要求\"确保安全重新登录\"")
+	fmt.Println("  这是微信自己的风控，跟这个工具无关，从这边没法绕，建议只用来控浏览器、")
+	fmt.Println("  播放器这类普通窗口")
 	fmt.Println("  关了黑窗口 = 停止，不写注册表、不装服务")
 	fmt.Println("  -------------------------------------------")
 	fmt.Println()

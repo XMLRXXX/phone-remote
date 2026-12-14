@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/binary"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unicode/utf16"
@@ -70,12 +71,47 @@ func moveOut(dx, dy int) {
 	if dx == 0 && dy == 0 {
 		return
 	}
+	touchPointer()
 	procMouse.Call(0x0001, uintptr(int32(dx)), uintptr(int32(dy)), 0, 0)
 }
 
 func clickOut() {
 	procMouse.Call(0x0002, 0, 0, 0, 0)
 	procMouse.Call(0x0004, 0, 0, 0, 0)
+}
+
+// 按住不放 / 松开，手机那边就是一个"真的左键"，能拖着窗口和滚动条走
+var (
+	leftDown int32
+	lastMsg  int64
+)
+
+func touchPointer() { atomic.StoreInt64(&lastMsg, time.Now().UnixNano()) }
+
+func mouseDown() {
+	atomic.StoreInt64(&lastMsg, time.Now().UnixNano())
+	if !atomic.CompareAndSwapInt32(&leftDown, 0, 1) {
+		return
+	}
+	procMouse.Call(0x0002, 0, 0, 0, 0)
+}
+
+func mouseUp() {
+	atomic.StoreInt64(&lastMsg, time.Now().UnixNano())
+	if atomic.SwapInt32(&leftDown, 0) == 0 {
+		return
+	}
+	procMouse.Call(0x0004, 0, 0, 0, 0)
+}
+
+// forceUpIfStale 手机上划走了、断网了，左键不能一直按着
+func forceUpIfStale() {
+	if atomic.LoadInt32(&leftDown) == 0 {
+		return
+	}
+	if time.Since(time.Unix(0, atomic.LoadInt64(&lastMsg))) > 4*time.Second {
+		mouseUp()
+	}
 }
 
 func screenSize() (int, int) {

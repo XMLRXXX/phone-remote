@@ -37,9 +37,7 @@
   #hint .hint-line i{color:#2a3547;font-style:normal;margin:0 4px}
   #hint .hint-dim{margin-top:14px;font-size:11px;color:#2f3b4d;letter-spacing:.3px}
   #screen{position:absolute;inset:0;display:none;background:#000}
-  #screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
-        opacity:0;transition:opacity .12s}
-  #screen img.on{opacity:1}
+  #screen canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
   #load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
         font-size:12px;color:#64748b}
   .row{display:flex;gap:7px;margin-top:7px}
@@ -65,7 +63,7 @@
 <body>
 <div id="app">
   <header>
-    <span class="dot"></span><span class="title">已连接 · v1.5.0</span>
+    <span class="dot"></span><span class="title">已连接 · v1.5.1</span>
     <span class="spacer"></span>
     <button class="chip" id="typeBtn">打字</button>
     <button class="chip" id="srcBtn">看屏幕</button>
@@ -84,7 +82,7 @@
       <div class="hint-dim">倍速 / 全屏 点右上「看屏幕」</div>
     </div>
     <div id="screen">
-      <img id="im1"><img id="im2">
+      <canvas id="shotCv"></canvas>
       <div id="load">连接画面…</div>
     </div>
   </div>
@@ -113,15 +111,14 @@ const pad    = document.getElementById('pad');
 const hint   = document.getElementById('hint');
 const screenBox = document.getElementById('screen');
 const loadTip = document.getElementById('load');
-const im1 = document.getElementById('im1');
-const im2 = document.getElementById('im2');
+const shotCv = document.getElementById('shotCv');
+const shotCtx = shotCv.getContext('2d');
 const srcBtn = document.getElementById('srcBtn');
 const sensBtn = document.getElementById('sensBtn');
 
 let mode = 'gesture';      // gesture | pointer
 let viewing = false;       // 看屏幕模式
 let paused = false;        // 画面暂停刷新
-let front = im1, back = im2;
 
 const LEVELS = [0.6, 0.8, 1.0, 1.3, 1.7, 2.2];
 let li = parseInt(localStorage.getItem('lv') || '2', 10);
@@ -182,33 +179,44 @@ srcBtn.addEventListener('click', () => {
 });
 
 let busy = false, fails = 0;
+
+// createImageBitmap 优先，老 Safari 退回 Image + objectURL
+async function decode(blob){
+  if (window.createImageBitmap) {
+    try {
+      const b = await createImageBitmap(blob);
+      return {src:b, w:b.width, h:b.height, done:()=>{ if (b.close) b.close(); }};
+    } catch(e) {}
+  }
+  const url = URL.createObjectURL(blob);
+  const im = await new Promise((res, rej) => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.onerror = rej;
+    i.src = url;
+  });
+  return {src:im, w:im.naturalWidth, h:im.naturalHeight, done:()=>URL.revokeObjectURL(url)};
+}
+
 async function pull(){
   if (!viewing || paused || busy || document.hidden) return;
   busy = true;
   try{
     const r = await fetch('/shot?t=' + Date.now(), {cache:'no-store'});
     if (!r.ok) throw new Error('bad');
-    const blob = await r.blob();
-    const url = URL.createObjectURL(blob);
-    const nb = (front === im1) ? im2 : im1;
-    nb.onload = () => {
-      nb.classList.add('on');
-      front.classList.remove('on');
-      if (front.dataset.u) URL.revokeObjectURL(front.dataset.u);
-      front = nb;
-      loadTip.style.display = 'none';
-      fails = 0; busy = false;
-    };
-    nb.onerror = () => { busy = false; };
-    nb.dataset.u = url;
-    nb.src = url;
+    const d = await decode(await r.blob());
+    if (shotCv.width !== d.w || shotCv.height !== d.h) { shotCv.width = d.w; shotCv.height = d.h; }
+    shotCtx.drawImage(d.src, 0, 0);   // 同一块画布覆盖，不淡入不出黑，画面不闪
+    d.done();
+    loadTip.style.display = 'none';
+    fails = 0;
   }catch(e){
     fails++;
-    busy = false;
     if (fails === 2) loadTip.textContent = '抓不到屏幕（这个功能只在 Windows 版有效）';
   }
+  busy = false;
 }
-setInterval(pull, 650);
+setInterval(pull, 550);
 
 // 双击屏幕区域切全屏显示（手机端）
 screenBox.addEventListener('dblclick', () => {
@@ -218,9 +226,9 @@ screenBox.addEventListener('dblclick', () => {
 
 // 把触点换算成屏幕比例
 function tapToPoint(cx, cy){
-  const iw = front.naturalWidth, ih = front.naturalHeight;
+  const iw = shotCv.width, ih = shotCv.height;
   if (!iw || !ih) return null;
-  const r = front.getBoundingClientRect();
+  const r = shotCv.getBoundingClientRect();
   const s = Math.min(r.width / iw, r.height / ih);
   const dw = iw * s, dh = ih * s;
   const ox = r.left + (r.width - dw) / 2;
@@ -238,6 +246,7 @@ pad.addEventListener('touchstart', e => {
   const t = e.touches[0];
   sx = lx = t.clientX; sy = ly = t.clientY;
   accY = accX = 0; moved = 0; t0 = Date.now(); active = true;
+  if (mode === 'pointer' && !viewing) send({t:'down'});   // 手指按下 = 鼠标左键按下
   e.preventDefault();
 }, {passive:false});
 
@@ -278,7 +287,9 @@ pad.addEventListener('touchend', e => {
   active = false;
   const dt = Date.now() - t0;
   const t = e.changedTouches[0];
-  if (moved < 14 && dt < 320) {
+  const dragging = (mode === 'pointer' && !viewing);
+  if (dragging) send({t:'up'});        // 抬起 = 松开左键，这样能拖窗口
+  if (!dragging && moved < 14 && dt < 320) {
     if (viewing) {
       const p = tapToPoint(t.clientX, t.clientY);
       if (p) { send({t:'tap', x:p.x, y:p.y}); buzz(14); }
@@ -289,7 +300,16 @@ pad.addEventListener('touchend', e => {
   e.preventDefault();
 }, {passive:false});
 
-pad.addEventListener('touchcancel', () => { active = false; }, {passive:false});
+pad.addEventListener('touchcancel', () => {
+  if (mode === 'pointer' && !viewing) send({t:'up'});
+  active = false;
+}, {passive:false});
+
+// 切后台、失焦时兜底松开，别把左键卡住
+window.addEventListener('blur', () => { if (mode === 'pointer') send({t:'up'}); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && mode === 'pointer') send({t:'up'});
+});
 
 /* ---------- 底部按键：按住连发 ---------- */
 document.querySelectorAll('[data-k]').forEach(btn => {
