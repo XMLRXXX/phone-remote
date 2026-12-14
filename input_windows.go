@@ -22,6 +22,10 @@ var (
 	procMetric    = user32.NewProc("GetSystemMetrics")
 	procDPIAwar   = user32.NewProc("SetProcessDPIAware")
 
+	procForeground = user32.NewProc("GetForegroundWindow")
+	procIsZoomed   = user32.NewProc("IsZoomed")
+	procShowWindow = user32.NewProc("ShowWindow")
+
 	procOpenClip  = user32.NewProc("OpenClipboard")
 	procCloseClip = user32.NewProc("CloseClipboard")
 	procEmptyClip = user32.NewProc("EmptyClipboard")
@@ -214,6 +218,19 @@ func screenSize() (int, int) {
 	w, _, _ := procMetric.Call(0)
 	h, _, _ := procMetric.Call(1)
 	return int(w), int(h)
+}
+
+// toggleMaximize 把前台窗口最大化，已经最大化的就还原。对浏览器、播放器、记事本都成立
+func toggleMaximize() {
+	h, _, _ := procForeground.Call()
+	if h == 0 {
+		return
+	}
+	if z, _, _ := procIsZoomed.Call(h); z != 0 {
+		procShowWindow.Call(h, 9) // SW_RESTORE
+	} else {
+		procShowWindow.Call(h, 3) // SW_MAXIMIZE
+	}
 }
 
 // clickAt 按比例把点映射到屏幕像素；fx/fy 取值 0~1

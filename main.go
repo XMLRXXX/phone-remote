@@ -36,6 +36,8 @@ func handle(m msg) {
 		wheelOut(m.D)
 	case "key":
 		keyOut(m.K)
+	case "max":
+		toggleMaximize()
 	case "move":
 		moveOut(m.DX, m.DY)
 	case "click":

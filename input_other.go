@@ -53,6 +53,8 @@ func mouseUp()          { run("mouseup", "1") }
 func touchPointer()     {}
 func forceUpIfStale()   {}
 
+func toggleMaximize() {}
+
 func clickAt(fx, fy float64) {
 	run("mousemove", itoa(int(fx*1920)), itoa(int(fy*1080)))
 	run("click", "1")

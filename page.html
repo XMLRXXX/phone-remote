@@ -72,6 +72,18 @@
     .title{font-size:10px}
     .chip,.mode button{font-size:10.5px}
   }
+  #help{position:fixed;inset:0;display:none;z-index:30;background:#06090f;
+     padding:14px 14px calc(20px + env(safe-area-inset-bottom));overflow-y:auto;
+     -webkit-overflow-scrolling:touch;touch-action:pan-y}
+  #help.show{display:block}
+  #help .inner{max-width:520px;margin:0 auto;color:#cfd8e6;font-size:13px;line-height:1.8}
+  #help h4{margin:16px 0 4px;font-size:12.5px;color:#22d3ee;font-weight:600;letter-spacing:.5px}
+  #help h4:first-of-type{margin-top:6px}
+  #help p,#help li{color:#93a2b8;margin:2px 0}
+  #help ul{padding-left:16px;margin:2px 0}
+  #help b{color:#dbe6f3;font-weight:600}
+  #helpClose{width:100%;height:44px;margin-top:16px;border-radius:11px;border:1px solid #2b3a4f;
+     background:#1e293b;color:#e8eef7;font-size:15px;font-family:inherit}
   #typer{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));
      display:none;gap:7px;padding:8px;border-radius:14px;background:#111823;
      border:1px solid #253347;box-shadow:0 -10px 34px rgba(0,0,0,.55);z-index:20}
@@ -101,7 +113,7 @@
 <div id="app">
   <header>
     <div class="hrow">
-      <span class="dot"></span><span class="title">已连接 · v1.5.2.4</span>
+      <span class="dot"></span><span class="title">已连接 · v1.5.2.5</span>
       <span class="spacer"></span>
       <div class="mode">
         <button id="m1" class="on">手势</button>
@@ -114,16 +126,17 @@
       <button class="chip" id="holdBtn">按住</button>
       <button class="chip" id="clipBtn">剪贴板</button>
       <button class="chip" id="srcBtn">看屏幕</button>
+      <button class="chip" id="helpBtn">说明</button>
     </div>
   </header>
 
   <div id="pad">
     <div id="hint">
       <div class="hint-line">上下滑 <i>·</i> 滚轮</div>
-      <div class="hint-line">左右滑 <i>·</i> ±5 秒</div>
-      <div class="hint-line">轻点 <i>·</i> 单击</div>
-      <div class="hint-line">长按不动 <i>·</i> 拖窗口</div>
-      <div class="hint-dim">指针模式：滑动移动光标，轻点单击</div>
+      <div class="hint-line">左右滑 <i>·</i> 退/进 10 秒</div>
+      <div class="hint-line">轻点 <i>·</i> 单击　两下轻点 <i>·</i> 双击</div>
+      <div class="hint-line">长按不动 0.6 秒 <i>·</i> 按住左键，可拖窗口</div>
+      <div class="hint-dim">指针模式：滑动移动光标，长按一样能拖</div>
     </div>
     <div id="screen">
       <canvas id="shotCv"></canvas>
@@ -134,12 +147,12 @@
   <div class="row">
     <button data-k="up"><span class="big">↑</span><small>上一条</small></button>
     <button data-k="down"><span class="big">↓</span><small>下一条</small></button>
-    <button data-k="left"><span class="big">←</span><small>退5秒</small></button>
-    <button data-k="right"><span class="big">→</span><small>进5秒</small></button>
+    <button data-k="left"><span class="big">←</span><small>退10秒</small></button>
+    <button data-k="right"><span class="big">→</span><small>进10秒</small></button>
   </div>
   <div class="row">
     <button data-k="space"><span class="big">␣</span><small>暂停</small></button>
-    <button data-k="f11"><span class="big">⛶</span><small>全屏</small></button>
+    <button data-k="max"><span class="big">⛶</span><small>最大化</small></button>
     <button data-k="enter"><span class="big">⏎</span><small>确认</small></button>
     <button data-k="esc"><span class="big">⎋</span><small>返回</small></button>
   </div>
@@ -148,6 +161,59 @@
     <button data-k="mute"><span class="big">🔇</span><small>静音</small></button>
     <button data-k="volumeup"><span class="big">+</span><small>音量＋</small></button>
     <button data-k="playpause"><span class="big">⏯</span><small>播放</small></button>
+  </div>
+</div>
+
+<div id="help">
+  <div class="inner">
+    <h4>手势区（整块深色区域）</h4>
+    <ul>
+      <li><b>轻点</b>：鼠标左键单击</li>
+      <li><b>300ms 内点两下</b>：双击</li>
+      <li><b>长按不动 0.6 秒</b>：按住左键不放，这时移动手指就能<b>拖窗口、拖滚动条</b>，抬手松开</li>
+      <li><b>上下滑</b>：滚轮（手势模式）</li>
+      <li><b>左右滑</b>：视频退 / 进 10 秒（手势模式）</li>
+    </ul>
+
+    <h4>指针模式</h4>
+    <ul>
+      <li><b>滑动</b>：移动光标；右上角 <b>1.0×–4.0×</b> 调快慢</li>
+      <li><b>轻点</b>：单击；<b>点两下</b>：双击</li>
+      <li><b>长按 0.6 秒</b>：同样能按住左键拖拽</li>
+      <li><b>顶部「按住」开关</b>：需要一直按住不放（连续拖）时用它，再点一下「松开」</li>
+    </ul>
+
+    <h4>看屏幕 / 打字 / 剪贴板</h4>
+    <ul>
+      <li><b>看屏幕</b>：手机上显示电脑画面，点画面哪里就等于点电脑哪里，适合点菜单里的小按钮；再点一次退出</li>
+      <li><b>打字</b>：用手机输入法打中文，直接落进电脑当前输入框，不用切电脑输入法</li>
+      <li><b>剪贴板</b>：「读电脑」把电脑剪贴板拉过来；「发到电脑」把手机里的字塞进电脑剪贴板，电脑上 Ctrl+V 就能用</li>
+    </ul>
+
+    <h4>底部按键</h4>
+    <ul>
+      <li>↑ 上一条　↓ 下一条　← 退 10 秒　→ 进 10 秒</li>
+      <li>␣ 暂停　⛶ 最大化　⏎ 确认　⎋ 返回</li>
+      <li>− 音量减　🔇 静音　+ 音量加　⏯ 播放/暂停</li>
+      <li><b>按住不放会连发</b>（最大化键除外）</li>
+      <li><b>⛶ 最大化</b>：点一下 = 前台窗口最大化 / 还原；<b>按住 0.5 秒</b> = 给浏览器发 F11 真全屏</li>
+    </ul>
+
+    <h4>配对与网络</h4>
+    <ul>
+      <li>6 位配对码，输一次记 7 天；换了 Wi-Fi 要重新输</li>
+      <li>手机必须和电脑同一个 Wi-Fi，访客网络不行</li>
+      <li>微信 / QQ 里操作会被要求「确保安全重新登录」，这是它们自己的风控，工具绕不过去</li>
+    </ul>
+
+    <h4>连不上怎么查</h4>
+    <ul>
+      <li>手机浏览器打开 <b>http://地址:端口/ping</b>，显示 ok 说明网络通，问题在配对码或页面缓存</li>
+      <li>一直转圈 = 防火墙拦了，右键「以管理员身份运行」重开</li>
+      <li>版本号对不上 = 手机还加载着旧页面，下拉刷新一次</li>
+    </ul>
+
+    <button id="helpClose">知道了</button>
   </div>
 </div>
 
@@ -385,6 +451,16 @@ pad.addEventListener('touchend', e => {
 
 
 
+/* ---------- 说明面板 ---------- */
+const helpBox = document.getElementById('help');
+document.getElementById('helpBtn').addEventListener('click', () => {
+  helpBox.classList.add('show');
+  helpBox.scrollTop = 0;
+});
+document.getElementById('helpClose').addEventListener('click', () => {
+  helpBox.classList.remove('show');
+});
+
 /* ---------- 剪贴板 ---------- */
 const clipper = document.getElementById('clipper');
 const clipText = document.getElementById('clipText');
@@ -426,16 +502,39 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && hol
 document.querySelectorAll('[data-k]').forEach(btn => {
   const k = btn.dataset.k;
   let t1 = null, t2 = null;
-  const fire = () => { send({t:'key', k}); buzz(8); };
+  // 快进/快退：多数播放器一次 ←/→ 是 5 秒，连发两次凑成 10 秒
+  const seek = k === 'left' || k === 'right';
+  const fire = () => {
+    send({t:'key', k});
+    if (seek) setTimeout(() => send({t:'key', k}), 70);
+    buzz(8);
+  };
   const start = e => {
     e.preventDefault();
     fire();
-    t1 = setTimeout(() => { t2 = setInterval(fire, 110); }, 450);
+    t1 = setTimeout(() => { t2 = setInterval(fire, seek ? 240 : 110); }, 450);
   };
   const stop = () => {
     if (t1) { clearTimeout(t1); t1 = null; }
     if (t2) { clearInterval(t2); t2 = null; }
   };
+  if (k === 'max') {
+    // 最大化键单独处理：点一下 = 最大化/还原，按住 500ms = 给浏览器发 F11 真全屏
+    let lp = null, longFired = false;
+    btn.addEventListener('touchstart', e => {
+      e.preventDefault();
+      longFired = false;
+      lp = setTimeout(() => { longFired = true; send({t:'key', k:'f11'}); buzz(18); }, 500);
+    }, {passive:false});
+    const end = e => {
+      if (e) e.preventDefault();
+      if (lp) { clearTimeout(lp); lp = null; }
+      if (!longFired) { send({t:'max'}); buzz(10); }
+    };
+    btn.addEventListener('touchend', end, {passive:false});
+    btn.addEventListener('touchcancel', () => { if (lp) { clearTimeout(lp); lp = null; } }, {passive:false});
+    return;
+  }
   btn.addEventListener('touchstart', start, {passive:false});
   btn.addEventListener('touchend', stop, {passive:false});
   btn.addEventListener('touchcancel', stop, {passive:false});
