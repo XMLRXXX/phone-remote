@@ -38,8 +38,6 @@ func handle(m msg) {
 		keyOut(m.K)
 	case "move":
 		moveOut(m.DX, m.DY)
-	case "moveabs":
-		moveAbsTo(m.X, m.Y)
 	case "click":
 		clickOut()
 	case "dblclick":
