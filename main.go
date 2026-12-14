@@ -38,6 +38,8 @@ func handle(m msg) {
 		keyOut(m.K)
 	case "move":
 		moveOut(m.DX, m.DY)
+	case "moveabs":
+		moveAbsTo(m.X, m.Y)
 	case "click":
 		clickOut()
 	case "dblclick":
@@ -203,7 +205,7 @@ func main() {
 		return
 	}
 
-	setConsoleTitle("手机遥控 · PhoneRemote v" + version)
+	setConsoleTitle("PhoneRemote v" + version)
 
 	go func() {
 		for range time.Tick(time.Second) {
@@ -337,7 +339,7 @@ func main() {
 
 	fmt.Println()
 	fmt.Println("  ===========================================")
-	fmt.Printf("     手机遥控电脑  v%s   已启动\n", version)
+	fmt.Printf("     PhoneRemote  v%s   已启动\n", version)
 	fmt.Println("  ===========================================")
 	fmt.Println()
 	if ip != "" {

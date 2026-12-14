@@ -216,6 +216,30 @@ func screenSize() (int, int) {
 	return int(w), int(h)
 }
 
+// moveAbsTo 把光标直接搬到屏幕的某个比例位置，手机指着哪儿光标就到哪儿
+func moveAbsTo(fx, fy float64) {
+	w, h := screenSize()
+	if w <= 0 || h <= 0 {
+		return
+	}
+	x := int(fx * float64(w))
+	y := int(fy * float64(h))
+	if x < 0 {
+		x = 0
+	}
+	if y < 0 {
+		y = 0
+	}
+	if x > w-1 {
+		x = w - 1
+	}
+	if y > h-1 {
+		y = h - 1
+	}
+	touchPointer()
+	procSetPos.Call(uintptr(x), uintptr(y))
+}
+
 // clickAt 按比例把点映射到屏幕像素；fx/fy 取值 0~1
 func clickAt(fx, fy float64) {
 	w, h := screenSize()
