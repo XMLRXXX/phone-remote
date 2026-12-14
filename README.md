@@ -62,10 +62,14 @@ Windows 单文件 exe，5.5MB。手机不装 App，浏览器打开一个地址�
 ```bash
 go mod tidy
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
-  go build -trimpath -ldflags "-s -w -X main.version=1.5.0" -o PhoneRemote.exe .
+  go build -ldflags "-X main.version=1.5.1" -o PhoneRemote.exe .
 ```
 
 没有任何第三方依赖，全部直接调 `user32.dll` / `gdi32.dll`，不需要 CGO。
+
+注意：**不要加 `-s -w`**。剥掉符号表之后的 Go 程序（自带一段嵌入资源）很容易被国产杀软按
+「代码混淆器 / HEUR:VirTool/Obfuscator」判成加壳木马，火绒实测会当场删文件。留着符号表体积大 2.6MB，
+但不会被误杀。
 
 ## 几点说明
 
