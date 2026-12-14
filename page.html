@@ -26,7 +26,7 @@
   .mode button{border:0;background:transparent;color:#7f8da3;font-size:11.5px;
         padding:5px 7px;border-radius:7px;font-family:inherit}
   .mode button.on{background:#1e293b;color:#e8eef7}
-  #pad{flex:1;position:relative;border-radius:16px;
+  #pad{flex:1;position:relative;border-radius:16px;touch-action:none;
        background:radial-gradient(120% 90% at 50% 0%,#141b26 0%,#0e131b 70%);
        border:1px solid #1d2532;overflow:hidden}
   #hint{position:absolute;inset:0;display:flex;flex-direction:column;
@@ -75,7 +75,7 @@
 <body>
 <div id="app">
   <header>
-    <span class="dot"></span><span class="title">已连接 · v1.5.2</span>
+    <span class="dot"></span><span class="title">已连接 · v1.5.2.1</span>
     <span class="spacer"></span>
     <button class="chip" id="typeBtn">打字</button>
     <button class="chip" id="holdBtn">按住</button>
@@ -93,7 +93,8 @@
       <div class="hint-line">上下滑 <i>·</i> 滚轮</div>
       <div class="hint-line">左右滑 <i>·</i> ±5 秒</div>
       <div class="hint-line">轻点 <i>·</i> 单击</div>
-      <div class="hint-dim">要拖窗口先点上面「按住」</div>
+      <div class="hint-line">长按不动 <i>·</i> 拖窗口</div>
+      <div class="hint-dim">指针模式下滑动移光标，两下轻点=双击</div>
     </div>
     <div id="screen">
       <canvas id="shotCv"></canvas>
@@ -110,8 +111,8 @@
   <div class="row">
     <button data-k="space"><span class="big">␣</span><small>暂停</small></button>
     <button data-k="f11"><span class="big">⛶</span><small>全屏</small></button>
-    <button data-k="pageup"><span class="big">⇡</span><small>上一页</small></button>
-    <button data-k="pagedown"><span class="big">⇣</span><small>下一页</small></button>
+    <button data-k="enter"><span class="big">⏎</span><small>确认</small></button>
+    <button data-k="esc"><span class="big">⎋</span><small>返回</small></button>
   </div>
   <div class="row">
     <button data-k="volumedown"><span class="big">−</span><small>音量−</small></button>
@@ -148,14 +149,21 @@ let mode = 'gesture';      // gesture | pointer
 let viewing = false;       // 看屏幕模式
 let paused = false;        // 画面暂停刷新
 
-const LEVELS = [0.6, 0.8, 1.0, 1.3, 1.7, 2.2];
-let li = parseInt(localStorage.getItem('lv') || '2', 10);
-if (isNaN(li) || li < 0 || li >= LEVELS.length) li = 2;
-const applySens = () => { sensBtn.textContent = LEVELS[li].toFixed(1) + '×'; };
+// 手势灵敏度（数字越小滚得越快）和指针灵敏度（数字越大光标跑得越快）分开记
+const LEVELS  = [0.6, 0.8, 1.0, 1.3, 1.7, 2.2];
+const PLEVELS = [1.0, 1.5, 2.0, 2.5, 3.0, 4.0];
+let li  = parseInt(localStorage.getItem('lv')  || '2', 10);   // 手势
+let pli = parseInt(localStorage.getItem('plv') || '2', 10);   // 指针，默认 2.0×
+if (isNaN(li)  || li  < 0 || li  >= LEVELS.length)  li  = 2;
+if (isNaN(pli) || pli < 0 || pli >= PLEVELS.length) pli = 2;
+const applySens = () => {
+  const v = mode === 'pointer' ? PLEVELS[pli] : LEVELS[li];
+  sensBtn.textContent = v.toFixed(1) + '×';
+};
 applySens();
 sensBtn.addEventListener('click', () => {
-  li = (li + 1) % LEVELS.length;
-  localStorage.setItem('lv', li);
+  if (mode === 'pointer') { pli = (pli + 1) % PLEVELS.length; localStorage.setItem('plv', pli); }
+  else                    { li  = (li  + 1) % LEVELS.length;  localStorage.setItem('lv',  li ); }
   applySens();
   buzz(10);
 });
@@ -174,6 +182,7 @@ function setMode(m){
   document.getElementById('m1').classList.toggle('on', m === 'gesture');
   document.getElementById('m2').classList.toggle('on', m === 'pointer');
   hint.style.opacity = 0;
+  applySens();
 }
 
 /* ---------- 打字 ---------- */
@@ -268,12 +277,20 @@ function tapToPoint(cx, cy){
 
 /* ---------- 手势区 ---------- */
 let sx=0, sy=0, lx=0, ly=0, accY=0, accX=0, moved=0, t0=0, active=false, lastTap=0, holding=false;
+let pAccX=0, pAccY=0, pressTimer=null, dragging=false;
 
 pad.addEventListener('touchstart', e => {
   if (e.touches.length > 1) return;
   const t = e.touches[0];
   sx = lx = t.clientX; sy = ly = t.clientY;
-  accY = accX = 0; moved = 0; t0 = Date.now(); active = true;
+  accY = accX = 0; pAccX = pAccY = 0; moved = 0; t0 = Date.now(); active = true;
+  dragging = false;
+  if (mode === 'pointer') {                     // 指针模式：按住 600ms 不动 = 按住左键（拖窗口用）
+    pressTimer = setTimeout(() => {
+      pressTimer = null;
+      if (active && moved < 14) { dragging = true; setHold(true); buzz(20); }
+    }, 600);
+  }
   e.preventDefault();
 }, {passive:false});
 
@@ -284,8 +301,13 @@ pad.addEventListener('touchmove', e => {
   lx = t.clientX; ly = t.clientY;
   moved += Math.abs(dx) + Math.abs(dy);
 
-  if (mode === 'pointer' && !viewing) {
-    send({t:'move', dx: Math.round(dx * 1.7), dy: Math.round(dy * 1.7)});
+  if (mode === 'pointer') {
+    // 以前这里写了 !viewing，一开「看屏幕」滑动就退化成滚轮、光标纹丝不动，这就是那个 bug
+    if (moved >= 14 && pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+    const g = PLEVELS[pli];
+    pAccX += dx * g; pAccY += dy * g;             // 小数留到下一次，慢速滑动也不丢像素
+    const mx = Math.trunc(pAccX), my = Math.trunc(pAccY);
+    if (mx || my) { pAccX -= mx; pAccY -= my; send({t:'move', dx: mx, dy: my}); }
     e.preventDefault();
     return;
   }
@@ -314,6 +336,8 @@ pad.addEventListener('touchend', e => {
   active = false;
   const dt = Date.now() - t0;
   const t = e.changedTouches[0];
+  if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+  if (dragging) { dragging = false; setHold(false); e.preventDefault(); return; }
   if (moved < 14 && dt < 320) {          // 只有"没怎么动、时间也短"才算点击
     if (viewing) {
       const p = tapToPoint(t.clientX, t.clientY);
@@ -329,7 +353,7 @@ pad.addEventListener('touchend', e => {
   e.preventDefault();
 }, {passive:false});
 
-pad.addEventListener('touchcancel', () => { active = false; }, {passive:false});
+
 
 /* ---------- 剪贴板 ---------- */
 const clipper = document.getElementById('clipper');
