@@ -80,6 +80,13 @@ func clickOut() {
 	procMouse.Call(0x0004, 0, 0, 0, 0)
 }
 
+// 双击：两次完整点击，间隔要小于系统的双击判定时间
+func doubleClick() {
+	clickOut()
+	time.Sleep(60 * time.Millisecond)
+	clickOut()
+}
+
 // 按住不放 / 松开，手机那边就是一个"真的左键"，能拖着窗口和滚动条走
 var (
 	leftDown int32

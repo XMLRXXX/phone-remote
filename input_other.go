@@ -30,6 +30,7 @@ func clickOut() {
 	run("click", "1")
 }
 
+func doubleClick()      { run("click", "--repeat", "2", "--delay", "60", "1") }
 func mouseDown()        { run("mousedown", "1") }
 func mouseUp()          { run("mouseup", "1") }
 func touchPointer()     {}

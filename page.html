@@ -66,6 +66,7 @@
     <span class="dot"></span><span class="title">已连接 · v1.5.1</span>
     <span class="spacer"></span>
     <button class="chip" id="typeBtn">打字</button>
+    <button class="chip" id="holdBtn">按住</button>
     <button class="chip" id="srcBtn">看屏幕</button>
     <button class="chip" id="sensBtn">1.0×</button>
     <div class="mode">
@@ -79,7 +80,7 @@
       <div class="hint-line">上下滑 <i>·</i> 滚轮</div>
       <div class="hint-line">左右滑 <i>·</i> ±5 秒</div>
       <div class="hint-line">轻点 <i>·</i> 单击</div>
-      <div class="hint-dim">倍速 / 全屏 点右上「看屏幕」</div>
+      <div class="hint-dim">要拖窗口先点上面「按住」</div>
     </div>
     <div id="screen">
       <canvas id="shotCv"></canvas>
@@ -239,14 +240,13 @@ function tapToPoint(cx, cy){
 }
 
 /* ---------- 手势区 ---------- */
-let sx=0, sy=0, lx=0, ly=0, accY=0, accX=0, moved=0, t0=0, active=false;
+let sx=0, sy=0, lx=0, ly=0, accY=0, accX=0, moved=0, t0=0, active=false, lastTap=0, holding=false;
 
 pad.addEventListener('touchstart', e => {
   if (e.touches.length > 1) return;
   const t = e.touches[0];
   sx = lx = t.clientX; sy = ly = t.clientY;
   accY = accX = 0; moved = 0; t0 = Date.now(); active = true;
-  if (mode === 'pointer' && !viewing) send({t:'down'});   // 手指按下 = 鼠标左键按下
   e.preventDefault();
 }, {passive:false});
 
@@ -287,12 +287,14 @@ pad.addEventListener('touchend', e => {
   active = false;
   const dt = Date.now() - t0;
   const t = e.changedTouches[0];
-  const dragging = (mode === 'pointer' && !viewing);
-  if (dragging) send({t:'up'});        // 抬起 = 松开左键，这样能拖窗口
-  if (!dragging && moved < 14 && dt < 320) {
+  if (moved < 14 && dt < 320) {          // 只有"没怎么动、时间也短"才算点击
     if (viewing) {
       const p = tapToPoint(t.clientX, t.clientY);
       if (p) { send({t:'tap', x:p.x, y:p.y}); buzz(14); }
+    } else if (mode === 'pointer') {
+      const now = Date.now();
+      if (now - lastTap < 300) { send({t:'dblclick'}); buzz(20); lastTap = 0; }
+      else { send({t:'click'}); buzz(10); lastTap = now; }
     } else {
       send({t:'click'}); buzz(12);
     }
@@ -300,16 +302,21 @@ pad.addEventListener('touchend', e => {
   e.preventDefault();
 }, {passive:false});
 
-pad.addEventListener('touchcancel', () => {
-  if (mode === 'pointer' && !viewing) send({t:'up'});
-  active = false;
-}, {passive:false});
+pad.addEventListener('touchcancel', () => { active = false; }, {passive:false});
 
-// 切后台、失焦时兜底松开，别把左键卡住
-window.addEventListener('blur', () => { if (mode === 'pointer') send({t:'up'}); });
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && mode === 'pointer') send({t:'up'});
-});
+// 「按住」是个开关：打开才按住左键，用来拖窗口 / 拖滚动条，用完再点一下松开
+const holdBtn = document.getElementById('holdBtn');
+function setHold(on){
+  holding = on;
+  holdBtn.classList.toggle('on', on);
+  holdBtn.textContent = on ? '松开' : '按住';
+  send({t: on ? 'down' : 'up'});
+}
+holdBtn.addEventListener('click', () => { setHold(!holding); buzz(12); });
+
+// 切后台、关页面时别把左键卡在按下状态
+window.addEventListener('blur', () => { if (holding) setHold(false); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && holding) setHold(false); });
 
 /* ---------- 底部按键：按住连发 ---------- */
 document.querySelectorAll('[data-k]').forEach(btn => {

@@ -40,6 +40,8 @@ func handle(m msg) {
 		moveOut(m.DX, m.DY)
 	case "click":
 		clickOut()
+	case "dblclick":
+		doubleClick()
 	case "tap":
 		clickAt(m.X, m.Y)
 	case "down":
