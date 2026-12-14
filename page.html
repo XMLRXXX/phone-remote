@@ -46,7 +46,8 @@
   #hint .hint-dim{margin-top:clamp(8px,2vh,14px);font-size:clamp(10.5px,2.8vw,11.5px);color:#6b7d95;letter-spacing:.3px}
   #hint .hint-warn{margin-top:clamp(4px,1vh,8px);font-size:clamp(10.5px,2.8vw,11.5px);color:#e0a44a;letter-spacing:.3px}
   #screen{position:absolute;inset:0;display:none;background:#000}
-  #screen canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  /* 画面整体往下让 52px，给画质/多屏那排让位，免得挡住窗口顶部菜单 */
+  #screen canvas{position:absolute;left:0;right:0;bottom:0;top:52px;width:100%;height:calc(100% - 52px);object-fit:contain}
   #load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
         font-size:12px;color:#64748b}
   .row{display:flex;gap:clamp(4px,1.1vw,8px);margin-top:clamp(4px,0.9vh,8px)}
@@ -163,6 +164,25 @@
   #clipText:focus{outline:none;border-color:#3b6ea8}
   #clipper .cbtns{display:flex;gap:7px}
   #clipper .cbtns button{flex:1;height:42px;border-radius:10px;border:0;font-size:14px;font-family:inherit}
+  /* 组合键面板：复制/粘贴这类远程最常按的组合，省得每次去点菜单 */
+  #keys{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));
+     display:none;flex-direction:column;gap:7px;padding:9px;border-radius:14px;background:#111823;
+     border:1px solid #253347;box-shadow:0 -10px 34px rgba(0,0,0,.55);z-index:22}
+  #keys.show{display:flex}
+  #keys .ktip{font-size:11.5px;color:#8ea0b8;line-height:1.5}
+  #keys .kgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+  #keys .kgrid button{height:48px;border-radius:10px;border:1px solid #253347;background:#151b25;
+     color:#cfd8e6;font-family:inherit;font-size:13px;display:flex;flex-direction:column;
+     align-items:center;justify-content:center;gap:1px;min-width:0;padding:0 2px}
+  #keys .kgrid button small{font-size:10px;color:#8ea0b8;font-weight:400}
+  #keys .kgrid button:active{background:#22304a;border-color:#3b6ea8;color:#fff}
+  /* 看屏幕时的画质档 / 显示器切换，浮在画面左上角 */
+  #qbar{position:absolute;left:8px;right:8px;top:8px;display:flex;gap:6px;z-index:2;align-items:center}
+  #qbar .qb{height:42px;padding:0 12px;border-radius:10px;border:1px solid #253347;flex:none;
+     background:rgba(17,24,35,.88);color:#9aa8bd;font-size:12.5px;font-family:inherit}
+  #qbar .qb.on{background:#1d4ed8;border-color:#2563eb;color:#fff;font-weight:600}
+  #qbar .spacer{flex:1}
+  #qbar .mon{display:flex;gap:6px}
   #clipSend{background:#1d4ed8;color:#fff}
   #clipGet{background:#1e293b;color:#cfd8e6;border:1px solid #2b3a4f}
 </style>
@@ -172,7 +192,7 @@
 <div id="app">
   <header>
     <div class="hrow">
-      <span class="dot" id="dot"></span><span class="title" id="connText">已连接 · v1.6.0</span>
+      <span class="dot" id="dot"></span><span class="title" id="connText">已连接 · v1.7.0</span>
       <span class="spacer"></span>
       <button class="chip" id="helpBtn">说明</button>
     </div>
@@ -180,6 +200,7 @@
       <button class="chip" id="typeBtn">打字</button>
       <button class="chip" id="holdBtn">按住</button>
       <button class="chip" id="clipBtn">剪贴板</button>
+      <button class="chip" id="keyBtn">组合键</button>
       <button class="chip" id="srcBtn">看屏幕</button>
     </div>
   </header>
@@ -189,6 +210,13 @@
     <div id="tip" role="status" aria-live="polite"></div>
     <div id="screen">
       <canvas id="shotCv"></canvas>
+      <div id="qbar">
+        <button class="qb" data-q="low">流畅</button>
+        <button class="qb on" data-q="mid">均衡</button>
+        <button class="qb" data-q="high">清晰</button>
+        <span class="spacer"></span>
+        <div class="mon" id="monSeg"></div>
+      </div>
       <div id="load">连接画面…</div>
     </div>
   </div>
@@ -252,9 +280,13 @@
       <li><b>顶部「按住」开关</b>：需要一直按住左键（连续拖）时用它，再点一下「松开」</li>
     </ul>
 
-    <h4>看屏幕 / 打字 / 剪贴板</h4>
+    <h4>看屏幕 / 组合键 / 打字 / 剪贴板</h4>
     <ul>
       <li><b>看屏幕</b>：手机上显示电脑画面，点画面哪里就等于点电脑哪里，适合点菜单里的小按钮；再点一次退出</li>
+      <li><b>看屏幕的画质档</b>：左上角三档「流畅 / 均衡 / 清晰」，卡就点流畅（刷新快、字略糊），要点小字就点清晰（刷新慢）</li>
+      <li><b>多显示器</b>：左上角出现「屏1 / 屏2」时说明接了多块屏，选哪块就抓哪块、点哪块，切换后点位置跟着走，不会点到另一块屏上</li>
+      <li><b>看屏幕时不锁屏</b>：只要这个页面在前台，手机会自己保持常亮（浏览器支持才行）</li>
+      <li><b>组合键</b>：复制 / 粘贴 / 剪切 / 全选 / 撤销 / 切窗口 / 显示桌面 / 刷新，点一下发到电脑。目标窗口要先有焦点</li>
       <li><b>打字</b>：用手机输入法打中文，直接落进电脑当前输入框，不用切电脑输入法</li>
       <li><b>剪贴板</b>：「读电脑」把电脑剪贴板拉过来；「发到电脑」把手机里的字塞进电脑剪贴板，电脑上 Ctrl+V 就能用</li>
     </ul>
@@ -293,6 +325,20 @@
   <div class="cbtns">
     <button id="clipGet">读电脑</button>
     <button id="clipSend">发到电脑</button>
+  </div>
+</div>
+
+<div id="keys">
+  <div class="ktip">点一下发到电脑。目标窗口要先有焦点，否则组合键会落到别的窗口上。</div>
+  <div class="kgrid">
+    <button data-combo="ctrl+c">复制<small>Ctrl C</small></button>
+    <button data-combo="ctrl+v">粘贴<small>Ctrl V</small></button>
+    <button data-combo="ctrl+x">剪切<small>Ctrl X</small></button>
+    <button data-combo="ctrl+a">全选<small>Ctrl A</small></button>
+    <button data-combo="ctrl+z">撤销<small>Ctrl Z</small></button>
+    <button data-combo="alt+tab">切窗口<small>Alt Tab</small></button>
+    <button data-combo="win+d">桌面<small>Win D</small></button>
+    <button data-combo="f5">刷新<small>F5</small></button>
   </div>
 </div>
 
@@ -346,7 +392,7 @@ function send(o){
 function buzz(ms){ if (navigator.vibrate) navigator.vibrate(ms || 6); }
 
 /* ---------- 断线检测：每 3 秒问一次电脑，连续两次没回才算断 ---------- */
-const PAGE_VER  = '1.6.0';
+const PAGE_VER  = '1.7.0';
 const dotEl     = document.getElementById('dot');
 const connText  = document.getElementById('connText');
 const netbar    = document.getElementById('netbar');
@@ -406,6 +452,7 @@ Object.keys(segBtns).forEach(k => segBtns[k].onclick = () => setMode(k));
 
 let tipTimer = null;
 function showTip(text, ms){
+  if (viewing) return;                     // 看屏幕时不弹提示，别挡画面
   const tip = document.getElementById('tip');
   tip.textContent = text;
   tip.classList.add('show');
@@ -455,13 +502,83 @@ typeInput.addEventListener('keydown', e => {
 });
 
 /* ---------- 看屏幕 ---------- */
+// 画质档：同时决定抓图宽度/JPEG 质量和刷新间隔。网络差就「流畅」，要点小按钮就「清晰」
+const QMAP = {low:{ms:320}, mid:{ms:480}, high:{ms:700}};
+let qLevel = localStorage.getItem('shotq') || 'mid';
+if (!QMAP[qLevel]) qLevel = 'mid';
+let monIdx = parseInt(localStorage.getItem('shotm') || '0', 10) || 0;
+const monSeg = document.getElementById('monSeg');
+const qBtns = document.querySelectorAll('#qbar .qb[data-q]');
+
+function paintQ(){
+  qBtns.forEach(b => b.classList.toggle('on', b.dataset.q === qLevel));
+}
+paintQ();
+qBtns.forEach(b => b.addEventListener('click', () => {
+  qLevel = b.dataset.q;
+  localStorage.setItem('shotq', qLevel);
+  paintQ(); buzz(8);
+  if (viewing && !busy) pull();
+}));
+
+async function loadMons(){
+  try{
+    const r = await fetch('/monitors?t=' + Date.now(), {cache:'no-store'});
+    const a = await r.json();
+    monSeg.innerHTML = '';
+    if (!Array.isArray(a) || a.length < 2) return;      // 只有一块屏就不显示这排
+    if (monIdx >= a.length) monIdx = 0;
+    a.forEach((m, i) => {
+      const b = document.createElement('button');
+      b.className = 'qb' + (i === monIdx ? ' on' : '');
+      b.textContent = '屏' + (i + 1);
+      b.onclick = () => {
+        monIdx = i;
+        localStorage.setItem('shotm', i);
+        [...monSeg.children].forEach((c, j) => c.classList.toggle('on', j === i));
+        buzz(8);
+        if (viewing && !busy) pull();
+      };
+      monSeg.appendChild(b);
+    });
+  }catch(e){}
+}
+
+// 看屏幕时让手机别自动锁屏（浏览器不支持就算了，不影响用）
+let wakeLock = null;
+async function keepAwake(on){
+  if (!('wakeLock' in navigator)) return;
+  try{
+    if (on){
+      if (!wakeLock) wakeLock = await navigator.wakeLock.request('screen');
+    } else if (wakeLock){
+      await wakeLock.release();
+      wakeLock = null;
+    }
+  }catch(e){}
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && viewing) keepAwake(true);
+});
+
 srcBtn.addEventListener('click', () => {
   viewing = !viewing;
   srcBtn.classList.toggle('on', viewing);
   srcBtn.textContent = viewing ? '退出画面' : '看屏幕';
   screenBox.style.display = viewing ? 'block' : 'none';
   hint.style.opacity = viewing ? 0 : 1;
-  if (viewing) { paused = false; pull(); } else { loadTip.style.display = 'block'; }
+  if (viewing) {
+    paused = false;
+    const _t = document.getElementById('tip');
+    if (_t) _t.classList.remove('show');
+    loadMons();
+    keepAwake(true);
+    loop();
+  } else {
+    if (pullTimer) { clearTimeout(pullTimer); pullTimer = null; }
+    keepAwake(false);
+    loadTip.style.display = 'block';
+  }
 });
 
 let busy = false, fails = 0;
@@ -488,7 +605,7 @@ async function pull(){
   if (!viewing || paused || busy || document.hidden) return;
   busy = true;
   try{
-    const r = await fetch('/shot?t=' + Date.now(), {cache:'no-store'});
+    const r = await fetch('/shot?q=' + qLevel + '&m=' + monIdx + '&t=' + Date.now(), {cache:'no-store'});
     if (!r.ok) throw new Error('bad');
     const d = await decode(await r.blob());
     if (shotCv.width !== d.w || shotCv.height !== d.h) { shotCv.width = d.w; shotCv.height = d.h; }
@@ -502,7 +619,13 @@ async function pull(){
   }
   busy = false;
 }
-setInterval(pull, 550);
+// 按当前画质档的间隔循环拉流；退出看屏幕就停
+let pullTimer = null;
+async function loop(){
+  if (!viewing) return;
+  await pull();
+  if (viewing) pullTimer = setTimeout(loop, QMAP[qLevel].ms);
+}
 
 // 双击屏幕区域切全屏显示（手机端）
 screenBox.addEventListener('dblclick', () => {
@@ -643,11 +766,33 @@ document.getElementById('helpClose').addEventListener('click', () => {
   helpBox.classList.remove('show');
 });
 
+/* ---------- 组合键面板 ---------- */
+const keysBox = document.getElementById('keys');
+document.getElementById('keyBtn').addEventListener('click', () => {
+  keysBox.classList.toggle('show');
+  if (keysBox.classList.contains('show')) clipper.classList.remove('show');
+  buzz(8);
+});
+let lastCombo = 0;
+document.querySelectorAll('#keys [data-combo]').forEach(b => {
+  const fire = e => {
+    if (e) e.preventDefault();
+    const now = Date.now();
+    if (now - lastCombo < 150) return;      // 防止 touchstart 后面又补一个 click，重复发两次
+    lastCombo = now;
+    send({t:'key', k:b.dataset.combo});
+    buzz(12);
+  };
+  b.addEventListener('touchstart', fire, {passive:false});
+  b.addEventListener('click', e => { if (Date.now() - lastCombo > 400) fire(e); });
+});
+
 /* ---------- 剪贴板 ---------- */
 const clipper = document.getElementById('clipper');
 const clipText = document.getElementById('clipText');
 document.getElementById('clipBtn').addEventListener('click', () => {
   clipper.classList.toggle('show');
+  if (clipper.classList.contains('show')) keysBox.classList.remove('show');
   if (clipper.classList.contains('show')) setTimeout(() => clipText.focus(), 60);
 });
 document.getElementById('clipSend').addEventListener('click', () => {

@@ -147,6 +147,14 @@ var keys = map[string]keyDef{
 	"home":     {0x24, 0x47, true},
 	"end":      {0x23, 0x4F, true},
 	"f11":      {0x7A, 0x57, false},
+	"f5":       {0x74, 0x3F, false},
+	"win":      {0x5B, 0x5B, true},
+	"a":        {0x41, 0x1E, false},
+	"d":        {0x44, 0x20, false},
+	"s":        {0x53, 0x1F, false},
+	"v":        {0x56, 0x2F, false},
+	"w":        {0x57, 0x11, false},
+	"x":        {0x58, 0x2D, false},
 	"f":        {0x46, 0x21, false},
 	"z":        {0x5A, 0x2C, false},
 	"b":        {0x42, 0x30, false},
@@ -233,27 +241,34 @@ func toggleMaximize() {
 	}
 }
 
-// clickAt 按比例把点映射到屏幕像素；fx/fy 取值 0~1
+// clickAt 按比例把点映射到「当前看的那块屏」；fx/fy 取值 0~1
 func clickAt(fx, fy float64) {
-	w, h := screenSize()
+	r := shotRect()
+	w, h := int(r.R-r.L), int(r.B-r.T)
+	x0, y0 := int(r.L), int(r.T)
+	if w <= 0 || h <= 0 {
+		w, h = screenSize()
+		x0, y0 = 0, 0
+	}
 	if w <= 0 || h <= 0 {
 		return
 	}
-	x := int(fx * float64(w))
-	y := int(fy * float64(h))
-	if x < 0 {
-		x = 0
+	x := x0 + int(fx*float64(w))
+	y := y0 + int(fy*float64(h))
+	if x < x0 {
+		x = x0
 	}
-	if y < 0 {
-		y = 0
+	if y < y0 {
+		y = y0
 	}
-	if x > w-1 {
-		x = w - 1
+	if x > x0+w-1 {
+		x = x0 + w - 1
 	}
-	if y > h-1 {
-		y = h - 1
+	if y > y0+h-1 {
+		y = y0 + h - 1
 	}
-	procSetPos.Call(uintptr(x), uintptr(y))
+	// 副屏可以落在主屏左边/上边，坐标是负数；按 32 位有符号传给 SetCursorPos
+	procSetPos.Call(uintptr(uint32(int32(x))), uintptr(uint32(int32(y))))
 	time.Sleep(12 * time.Millisecond)
 	clickOut()
 }

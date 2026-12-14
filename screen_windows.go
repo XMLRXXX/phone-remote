@@ -7,6 +7,7 @@ import (
 	"errors"
 	"image"
 	"image/jpeg"
+	"sync/atomic"
 	"syscall"
 	"unsafe"
 )
@@ -14,14 +15,15 @@ import (
 var (
 	gdi32 = syscall.NewLazyDLL("gdi32.dll")
 
-	pGetDC         = user32.NewProc("GetDC")
-	pReleaseDC     = user32.NewProc("ReleaseDC")
-	pCreateDC      = gdi32.NewProc("CreateCompatibleDC")
-	pSelectObj     = gdi32.NewProc("SelectObject")
-	pBitBlt        = gdi32.NewProc("BitBlt")
-	pDeleteObj     = gdi32.NewProc("DeleteObject")
-	pDeleteDC      = gdi32.NewProc("DeleteDC")
-	pCreateDIBSec  = gdi32.NewProc("CreateDIBSection")
+	pGetDC        = user32.NewProc("GetDC")
+	pReleaseDC    = user32.NewProc("ReleaseDC")
+	pCreateDC     = gdi32.NewProc("CreateCompatibleDC")
+	pSelectObj    = gdi32.NewProc("SelectObject")
+	pBitBlt       = gdi32.NewProc("BitBlt")
+	pDeleteObj    = gdi32.NewProc("DeleteObject")
+	pDeleteDC     = gdi32.NewProc("DeleteDC")
+	pCreateDIBSec = gdi32.NewProc("CreateDIBSection")
+	pEnumMon      = user32.NewProc("EnumDisplayMonitors")
 )
 
 type bmpHeader struct {
@@ -43,16 +45,70 @@ type bmpInfo struct {
 	Colors [3]uint32
 }
 
+type winRect struct{ L, T, R, B int32 }
+
 const srcCopy = 0x00CC0020
+
+// 当前「看屏幕」锁定的显示器序号：抓屏和点击映射都用它，看到哪块就点到哪块
+var viewMon int32
 
 func sysMetric(i int) int {
 	v, _, _ := procMetric.Call(uintptr(i))
 	return int(v)
 }
 
-// grabJPEG 抓主屏并压成 JPEG；maxW 为最大宽度（等比缩小）
-func grabJPEG(maxW, quality int) ([]byte, error) {
-	w, h := sysMetric(0), sysMetric(1)
+// 显示器列表按系统顺序（主屏在前，副屏按位置排）
+var enumSink []winRect
+
+var enumCB = syscall.NewCallback(func(hMon uintptr, hdc uintptr, r *winRect, data uintptr) uintptr {
+	if r != nil {
+		enumSink = append(enumSink, *r)
+	}
+	return 1
+})
+
+func monitors() []winRect {
+	enumSink = enumSink[:0]
+	pEnumMon.Call(0, 0, enumCB, 0)
+	if len(enumSink) == 0 {
+		w, h := sysMetric(0), sysMetric(1)
+		if w <= 0 || h <= 0 {
+			return nil
+		}
+		enumSink = append(enumSink, winRect{0, 0, int32(w), int32(h)})
+	}
+	out := make([]winRect, len(enumSink))
+	copy(out, enumSink)
+	return out
+}
+
+// shotRect 返回当前抓屏显示器在虚拟桌面里的位置
+func shotRect() winRect {
+	ms := monitors()
+	if len(ms) == 0 {
+		return winRect{}
+	}
+	i := int(atomic.LoadInt32(&viewMon))
+	if i < 0 || i >= len(ms) {
+		i = 0
+	}
+	return ms[i]
+}
+
+func setViewMon(i int) {
+	ms := monitors()
+	if i < 0 || i >= len(ms) {
+		i = 0
+	}
+	atomic.StoreInt32(&viewMon, int32(i))
+}
+
+// grabMonitor 抓指定显示器并压成 JPEG；maxW 为最大宽度（等比缩小）
+func grabMonitor(idx, maxW, quality int) ([]byte, error) {
+	setViewMon(idx)
+	r := shotRect()
+	w, h := int(r.R-r.L), int(r.B-r.T)
+	x0, y0 := int(r.L), int(r.T)
 	if w <= 0 || h <= 0 {
 		return nil, errors.New("no screen")
 	}
@@ -88,7 +144,8 @@ func grabJPEG(maxW, quality int) ([]byte, error) {
 	defer pDeleteObj.Call(bmp)
 
 	old, _, _ := pSelectObj.Call(memDC, bmp)
-	ok, _, _ := pBitBlt.Call(memDC, 0, 0, uintptr(w), uintptr(h), srcDC, 0, 0, srcCopy)
+	ok, _, _ := pBitBlt.Call(memDC, 0, 0, uintptr(w), uintptr(h), srcDC,
+		uintptr(uint32(int32(x0))), uintptr(uint32(int32(y0))), srcCopy)
 	pSelectObj.Call(memDC, old)
 	if ok == 0 {
 		return nil, errors.New("BitBlt failed")
@@ -127,6 +184,11 @@ func grabJPEG(maxW, quality int) ([]byte, error) {
 		return nil, err
 	}
 	return out.Bytes(), nil
+}
+
+// 兼容老调用：抓主屏
+func grabJPEG(maxW, quality int) ([]byte, error) {
+	return grabMonitor(0, maxW, quality)
 }
 
 func screenOK() bool { return true }

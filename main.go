@@ -338,16 +338,20 @@ func main() {
 		io.WriteString(w, "ok "+version)
 	})
 	// 看屏幕：实时抓屏，返回缩放后的 JPEG
+	// q=low|mid|high 画质档；m=显示器序号（0 为主屏），点击映射跟着这块屏走
 	mux.HandleFunc("/shot", func(w http.ResponseWriter, r *http.Request) {
 		if !guard(w, r) {
 			return
 		}
-		q := r.URL.Query().Get("q")
-		quality := 55
-		if q == "hq" {
-			quality = 80
+		maxW, quality := 1280, 65
+		switch r.URL.Query().Get("q") {
+		case "low":
+			maxW, quality = 900, 45
+		case "high":
+			maxW, quality = 1600, 82
 		}
-		b, err := grabJPEG(1080, quality)
+		mi, _ := strconv.Atoi(r.URL.Query().Get("m"))
+		b, err := grabMonitor(mi, maxW, quality)
 		if err != nil {
 			w.WriteHeader(503)
 			io.WriteString(w, err.Error())
@@ -356,6 +360,25 @@ func main() {
 		w.Header().Set("Content-Type", "image/jpeg")
 		w.Header().Set("Cache-Control", "no-store, max-age=0")
 		w.Write(b)
+	})
+	// 显示器清单：页面据此决定要不要显示「屏 1 / 屏 2」
+	mux.HandleFunc("/monitors", func(w http.ResponseWriter, r *http.Request) {
+		if !guard(w, r) {
+			return
+		}
+		ms := monitors()
+		type item struct {
+			I int `json:"i"`
+			W int `json:"w"`
+			H int `json:"h"`
+		}
+		out := make([]item, 0, len(ms))
+		for i, m := range ms {
+			out = append(out, item{i, int(m.R - m.L), int(m.B - m.T)})
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(out)
 	})
 	// 读电脑剪贴板里的文字，手机那边拿去一贴
 	mux.HandleFunc("/clip", func(w http.ResponseWriter, r *http.Request) {
