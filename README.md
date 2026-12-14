@@ -2,14 +2,16 @@
 
 躺床上刷抖音用的。手机当电脑的键盘鼠标，不用起身。
 
-Windows 单文件 exe，7.6MB。手机不装 App，浏览器打开一个地址就行。
+Windows 单文件 exe，9.0MB。手机不装 App，扫个码就能用。
+
+电脑端是一个正经窗口（WebView2），不是黑乎乎的控制台：二维码、地址、配对码、连接状态、运行记录都在一屏里。右下角托盘常驻，右键有菜单。
 
 [![release](https://img.shields.io/github/v/release/XMLRXXX/phone-remote?label=release)](https://github.com/XMLRXXX/phone-remote/releases/latest)
 [![downloads](https://img.shields.io/github/downloads/XMLRXXX/phone-remote/total?label=downloads)](https://github.com/XMLRXXX/phone-remote/releases)
 [![platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6)](https://github.com/XMLRXXX/phone-remote/releases/latest)
 [![license](https://img.shields.io/github/license/XMLRXXX/phone-remote?label=license)](LICENSE)
 
-<img src="docs/screenshot.png" width="320" alt="手机端界面">
+<img src="docs/screenshot-desktop.png" width="520" alt="电脑端窗口"> <img src="docs/screenshot.png" width="240" alt="手机端界面">
 
 ## 能干什么
 
@@ -31,16 +33,38 @@ Windows 单文件 exe，7.6MB。手机不装 App，浏览器打开一个地址�
 
 1. 下载 [PhoneRemote.exe](https://github.com/XMLRXXX/phone-remote/releases/latest/download/PhoneRemote.exe)
 2. 右键 → **以管理员身份运行**
-3. 窗口里会打印一个地址和一个 6 位配对码
-4. 手机浏览器打开那个地址，把 6 位数字填进去
+3. 桌面弹出 PhoneRemote 窗口：左边二维码，右边地址和 6 位配对码
+4. 手机微信「扫一扫」那个二维码（二维码里带着配对码，扫完直接连上，不用手输）；也可以手动输地址，再填 6 位数字
 
 配对码每次启动都不一样。绑一次记 7 天，不用每次都输。
+
+窗口右下角有托盘图标。**关掉窗口 = 停止服务**，托盘图标一起消失；想让它继续跑就别关窗口，最小化或者缩到托盘都行（目前关闭就是退出，没做「关窗口最小化到托盘」）。
 
 手机要和电脑连同一个 Wi-Fi（状态栏得有 Wi-Fi 图标，只有 4G/5G 是连不上的）。
 
 不加管理员也能跑，但防火墙会拦手机的连接，页面会一直转圈。加管理员是为了自动添加放行规则。
 
 第一次运行 Windows 会弹「已保护你的电脑」，点「更多信息 → 仍要运行」。没买代码签名证书，被拦是正常的。
+
+## 桌面窗口
+
+![电脑端窗口](docs/screenshot-desktop.png)
+
+| 位置 | 是什么 | 怎么用 |
+| --- | --- | --- |
+| 左上角 | 名字 + 版本 | 右上角「运行中」绿点 = 服务在跑 |
+| 二维码 | 手机入口 | 微信「扫一扫」，码里带配对码，扫完直接连上 |
+| 地址 | `http://192.168.x.x:8000` | 点右边 ⧉ 复制；手机必须和电脑同一个 Wi-Fi |
+| 配对码 | 6 位数字 | 只有手输地址才要填。点「换一个」立刻换新码，已连的手机会掉线、要重新配对 |
+| 手机 | 连没连、谁在连 | 手机页面每 3 秒问一次，15 秒内有过就算「在用」 |
+| 防火墙 | 放行没放行 | 显示没放行就右键 exe →「以管理员身份运行」重开一次 |
+| 监听 | `0.0.0.0:端口` | 8000 被占会自动往后试，最多试 12 个 |
+| 打不开就试这些 | 其它网卡的 IP | 点一下复制对应地址，配对码一样 |
+| 运行记录 | 最近 5 条事件 | 连不上先看这里：启动、防火墙、手机配对都记 |
+| 托盘图标 | 右下角通知区 | 左键叫回窗口；右键菜单：打开界面 / 复制手机地址 / 换一个配对码 / 退出 |
+
+窗口默认 640×720，可以拉大，最小 560×600；带 DPI 清单，125% / 150% 缩放下字不会糊，也不会把右边裁掉。
+托盘图标可能被 Windows 11 收进 `^` 里，点开就能看到。
 
 ## 用法（按场景）
 
@@ -77,6 +101,9 @@ Windows 单文件 exe，7.6MB。手机不装 App，浏览器打开一个地址�
 | 触控板下方「指针/手势/刷抖音」 | 切模式 | 三档并排，当前档蓝底白字；刷抖音模式下这条开关自动浮在四宫格上方 |
 | 刷抖音模式中间的圆键 | 暂停 / 播放 | 点一下发空格，按住不连发 |
 | 「说明」 | 手机上看全部操作 | 不用回来翻 README |
+| 微信扫二维码 | 直接连上 | 二维码里带 `?k=配对码`，不用手输；手输地址才要填码 |
+| 托盘图标 左键 | 把窗口叫到前面 | 窗口被挡住时用 |
+| 托盘图标 右键 | 打开界面 / 复制手机地址 / 换一个配对码 / 退出 | 「换一个」会让已连的手机重新配对 |
 
 所有底部按键**按住不放会连发**，只有「最大化」键例外（它按住是另一个功能）。
 
@@ -170,11 +197,14 @@ Windows 单文件 exe，7.6MB。手机不装 App，浏览器打开一个地址�
 
 ```bash
 go mod tidy
+goversioninfo -64 -o rsrc_windows_amd64.syso -icon icon.ico -manifest app.manifest versioninfo.json
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
-  go build -ldflags "-X main.version=1.5.1" -o PhoneRemote.exe .
+  go build -trimpath -ldflags "-H=windowsgui -X main.version=1.6.0" -o PhoneRemote.exe .
 ```
 
-没有任何第三方依赖，全部直接调 `user32.dll` / `gdi32.dll`，不需要 CGO。
+- 只有两个依赖：`github.com/jchv/go-webview2`（窗口）和 `golang.org/x/sys`（注册表读 WebView2 版本），都是纯 Go，不需要 CGO。
+- `-H=windowsgui` 必须加，不然会多一个控制台黑窗；`-manifest app.manifest` 也必须加，里面声明了 per-monitor DPI，不加的话 125%/150% 缩放下窗口只有一半宽、右边全裁掉。
+- `icon.ico` 的图标组 ID 是 **1**（`WindowOptions.IconId` 和托盘 `LoadImage` 都按 1 取），换图标别改 ID。
 
 注意：**不要加 `-s -w`**。剥掉符号表之后的 Go 程序（自带一段嵌入资源）很容易被国产杀软按
 「代码混淆器 / HEUR:VirTool/Obfuscator」判成加壳木马，火绒实测会当场删文件。留着符号表体积大 2.6MB，
@@ -207,7 +237,7 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
 - 只支持 Windows 10/11 64 位，抓屏走 GDI，抓的是主显示器
 - **微信 / QQ 控制不了**：它们有输入风控，模拟键鼠会被判定环境异常，要求"确保安全重新登录"。这是微信那边的检测，工具侧绕不过去，只建议控浏览器、播放器这类普通窗口
 - **有配对码**：每次启动随机生成 6 位；同一个 Wi-Fi 下别人不知道码就控制不了你的鼠标
-- 关掉黑窗口就停了，不写注册表、不装服务，删掉 exe 就是卸载
+- 关掉窗口就停了（托盘图标一起消失），不写注册表、不装服务，删掉 exe 就是卸载
 
 ## License
 

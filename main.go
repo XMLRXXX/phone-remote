@@ -9,16 +9,25 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"runtime"
 	"strconv"
+	"sync"
 	"time"
-
 )
 
 //go:embed page.html
 var pageFS embed.FS
 
-// version 由编译时 -X main.version=1.5.0 注入
+// version 由编译时 -X main.version=1.6.0 注入
 var version = "dev"
+
+// mainWindow 由 runUI 填，托盘菜单用它把窗口叫回来
+var mainWindow uintptr
+
+const (
+	appTitle = "PhoneRemote 手机遥控"
+	appID    = "PhoneRemote"
+)
 
 type msg struct {
 	T  string  `json:"t"`
@@ -130,13 +139,6 @@ func allIPs() []string {
 	return out
 }
 
-func color(code, s string) string {
-	if onWindowsConsole() {
-		return s
-	}
-	return "\033[" + code + "m" + s + "\033[0m"
-}
-
 // 每次启动生成一个配对码，6 位数字，好念好打
 func newToken() string {
 	b := make([]byte, 6)
@@ -150,20 +152,58 @@ func newToken() string {
 	return fmt.Sprintf("%06d", n)
 }
 
-func authorized(r *http.Request, token string) bool {
-	if q := r.URL.Query().Get("k"); q != "" && q == token {
+var (
+	tokenMu   sync.RWMutex
+	curToken  string
+	tokenInit sync.Once
+)
+
+func token() string {
+	tokenMu.RLock()
+	defer tokenMu.RUnlock()
+	return curToken
+}
+
+func initToken() {
+	tokenInit.Do(func() {
+		tokenMu.Lock()
+		curToken = newToken()
+		tokenMu.Unlock()
+	})
+}
+
+func regenerateToken() string {
+	t := newToken()
+	tokenMu.Lock()
+	curToken = t
+	tokenMu.Unlock()
+	addLog("配对码已更换，之前配对的手机要重新输入")
+	return t
+}
+
+func remoteIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+func authorized(r *http.Request) bool {
+	t := token()
+	if q := r.URL.Query().Get("k"); q != "" && q == t {
 		return true
 	}
-	if c, err := r.Cookie("pr"); err == nil && c.Value == token {
+	if c, err := r.Cookie("pr"); err == nil && c.Value == t {
 		return true
 	}
 	return false
 }
 
-func setAuthCookie(w http.ResponseWriter, token string) {
+func setAuthCookie(w http.ResponseWriter, t string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     "pr",
-		Value:    token,
+		Value:    t,
 		Path:     "/",
 		MaxAge:   86400 * 7,
 		SameSite: http.SameSiteLaxMode,
@@ -187,7 +227,7 @@ color:#fff;font-size:15px;font-family:inherit}
 .err{color:#f87171;font-size:12.5px;margin-top:12px}
 </style></head><body><div class="box">
 <h1>这台电脑要配对码</h1>
-<p>看电脑上的黑窗口，<br>上面 6 个数字就是配对码</p>
+<p>看电脑上的 PhoneRemote 窗口，<br>上面 6 个数字就是配对码<br>（关掉窗口了就从托盘图标叫回来）</p>
 <form method="get" action="/pair">
 <input name="k" inputmode="numeric" pattern="[0-9]*" maxlength="6" autofocus placeholder="······">
 <button type="submit">连接</button>
@@ -201,12 +241,27 @@ func main() {
 	flag.Parse()
 
 	if *showVer {
-		fmt.Printf("PhoneRemote 手机遥控 v%s\n", version)
+		messageBox(appTitle, appTitle+" v"+version)
 		return
 	}
 
-	setConsoleTitle("PhoneRemote v" + version)
+	runtime.LockOSThread()
 
+	if !singleInstance() {
+		if !activateExisting() {
+			messageBox(appTitle, "已经开着一个了，看任务栏或右下角托盘。")
+		}
+		return
+	}
+
+	defer func() {
+		if r := recover(); r != nil {
+			logf("main panic: %v", r)
+			messageBox(appTitle, "启动失败，日志已写到：\n"+logPath())
+		}
+	}()
+
+	initToken()
 	go func() {
 		for range time.Tick(time.Second) {
 			forceUpIfStale()
@@ -214,10 +269,10 @@ func main() {
 	}()
 
 	page, _ := pageFS.ReadFile("page.html")
-	token := newToken()
 
 	guard := func(w http.ResponseWriter, r *http.Request) bool {
-		if authorized(r, token) {
+		if authorized(r) {
+			markSeen(remoteIP(r))
 			return true
 		}
 		w.WriteHeader(http.StatusUnauthorized)
@@ -237,21 +292,24 @@ func main() {
 		}
 		// 扫码进来的地址带 ?k=，验过就换成 cookie，再把地址擦干净
 		if q := r.URL.Query().Get("k"); q != "" {
-			if q != token {
+			if q != token() {
 				w.WriteHeader(http.StatusForbidden)
 				io.WriteString(w, "配对码不对，重新看电脑上的窗口")
 				return
 			}
-			setAuthCookie(w, token)
+			setAuthCookie(w, token())
+			markSeen(remoteIP(r))
+			addLog("手机 %s 配对成功", remoteIP(r))
 			http.Redirect(w, r, "/", http.StatusFound)
 			return
 		}
-		if !authorized(r, token) {
+		if !authorized(r) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-store")
 			io.WriteString(w, pairHTML)
 			return
 		}
+		markSeen(remoteIP(r))
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Write(page)
@@ -261,15 +319,21 @@ func main() {
 		if k == "" {
 			k = r.FormValue("k")
 		}
-		if k != token {
+		if k != token() {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			io.WriteString(w, pairHTML)
 			return
 		}
-		setAuthCookie(w, token)
+		setAuthCookie(w, token())
+		markSeen(remoteIP(r))
+		addLog("手机 %s 配对成功", remoteIP(r))
 		http.Redirect(w, r, "/", http.StatusFound)
 	})
+	// 手机每 3 秒问一次，用来判断断线；带 cookie 的顺带记成"在用"
 	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) {
+		if authorized(r) {
+			markSeen(remoteIP(r))
+		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		io.WriteString(w, "ok "+version)
 	})
@@ -327,61 +391,35 @@ func main() {
 		p++
 	}
 	if err != nil {
-		fmt.Println("端口都被占用了，加参数 --port 8100 换个端口")
-		time.Sleep(6 * time.Second)
+		messageBox(appTitle, "端口都被占用了，关掉占用的程序再开，或者用 --port 8100。")
 		return
 	}
 
-	fwOK := tryAddFirewallRule(p)
+	phonePort = p
+	lanIP = primaryIP()
+	fwOK = tryAddFirewallRule(p)
 
-	ip := primaryIP()
-	url := fmt.Sprintf("http://%s:%d", ip, p)
-
-	fmt.Println()
-	fmt.Println("  ===========================================")
-	fmt.Printf("     PhoneRemote  v%s   已启动\n", version)
-	fmt.Println("  ===========================================")
-	fmt.Println()
-	if ip != "" {
-		fmt.Println("  手机浏览器打开这个地址：")
-		fmt.Println()
-		fmt.Println("     " + color("1;36", url))
-		fmt.Println()
-		fmt.Println("  配对码：" + color("1;33", token))
-		fmt.Println("  手机打开地址后填这 6 位数字就行")
-		fmt.Println()
+	addLog("服务已启动，监听 0.0.0.0:%d", p)
+	if fwOK {
+		addLog("防火墙已放行 %d 端口", p)
 	} else {
-		fmt.Println("  [!] 没找到可用的局域网 IP，确认电脑连着 Wi-Fi 或网线")
-		fmt.Println()
+		addLog("防火墙没放行，手机可能连不上（右键以管理员身份运行）")
 	}
-	others := allIPs()
-	var extra []string
-	for _, a := range others {
-		if a != ip {
-			extra = append(extra, a)
-		}
+	if lanIP == "" {
+		addLog("没找到局域网 IP，确认电脑连着 Wi-Fi 或网线")
+	} else {
+		addLog("手机地址 %s", phoneURL())
 	}
-	if len(extra) > 0 {
-		fmt.Println("  上面那个打不开，就挨个试这些（配对码一样）：")
-		for _, a := range extra {
-			fmt.Printf("     http://%s:%d\n", a, p)
-		}
-		fmt.Println()
-	}
-	if !fwOK {
-		fmt.Println("  [!] 防火墙没放行，右键 exe 选「以管理员身份运行」重开一次")
-		fmt.Printf("      或手动执行：netsh advfirewall firewall add rule name=\"PhoneRemote\" dir=in action=allow protocol=TCP localport=%d\n", p)
-		fmt.Println()
-	}
-	fmt.Println("  手机必须和电脑连同一个 Wi-Fi（别连访客网络）")
-	fmt.Println("  指针模式下按住屏幕 = 按住左键，可以拖窗口、拖滚动条")
-	fmt.Println("  右上角「打字」可以把手机里的中文直接打进电脑")
-	fmt.Println("  微信/QQ 里操作用不了：它们会判定环境异常，要求\"确保安全重新登录\"")
-	fmt.Println("  这是微信自己的风控，跟这个工具无关，从这边没法绕，建议只用来控浏览器、")
-	fmt.Println("  播放器这类普通窗口")
-	fmt.Println("  关了黑窗口 = 停止，不写注册表、不装服务")
-	fmt.Println("  -------------------------------------------")
-	fmt.Println()
 
-	_ = (&http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}).Serve(ln)
+	deskURL, err := startDeskServer()
+	if err != nil {
+		messageBox(appTitle, "桌面界面起不来："+err.Error())
+		return
+	}
+	addLog("桌面界面已就绪")
+
+	go func() { _ = (&http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}).Serve(ln) }()
+
+	startTray()
+	runUI(deskURL)
 }
