@@ -13,40 +13,64 @@
   html,body{height:100%;overflow:hidden;background:#0b0e14;color:#e8eef7;
      font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
      touch-action:none;overscroll-behavior:none}
-  #app{display:flex;flex-direction:column;height:100%;padding:8px;
-       padding-bottom:calc(8px + env(safe-area-inset-bottom))}
-  header{display:flex;align-items:center;gap:5px;padding:2px 2px 8px;flex-wrap:nowrap;min-width:0}
+  #app{display:flex;flex-direction:column;height:100vh;height:100dvh;
+       padding:6px;padding-top:calc(6px + env(safe-area-inset-top));
+       padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+  header{display:flex;flex-direction:column;gap:6px;padding:0 0 4px;min-width:0}
+  .hrow{display:flex;align-items:center;gap:6px;min-width:0}
+  .hrow.chips{overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+  .hrow.chips::-webkit-scrollbar{display:none}
   .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e;flex:none}
-  .title{font-size:11px;color:#6f7d92;flex:none;letter-spacing:.3px}
-  .spacer{flex:1}
-  .chip{border:1px solid #222a36;background:#161b24;color:#8b98ad;font-size:11.5px;
-        padding:6px 8px;border-radius:8px;font-family:inherit;white-space:nowrap;flex:none}
+  .title{font-size:clamp(10px,2.8vw,11.5px);color:#6f7d92;letter-spacing:.3px;white-space:nowrap;
+         overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .spacer{flex:1;min-width:0}
+  .chip{border:1px solid #222a36;background:#161b24;color:#8b98ad;
+        font-size:clamp(11px,3vw,12.5px);padding:clamp(5px,1.3vw,7px) clamp(7px,2vw,9px);
+        border-radius:8px;font-family:inherit;white-space:nowrap;flex:none}
   .chip.on{background:#1d4ed8;border-color:#2563eb;color:#fff}
-  .mode{display:flex;background:#161b24;border-radius:9px;padding:2px;border:1px solid #222a36}
-  .mode button{border:0;background:transparent;color:#7f8da3;font-size:11.5px;
-        padding:5px 7px;border-radius:7px;font-family:inherit}
+  .mode{display:flex;background:#161b24;border-radius:9px;padding:2px;border:1px solid #222a36;flex:none}
+  .mode button{border:0;background:transparent;color:#7f8da3;font-size:clamp(11px,3vw,12px);
+        padding:clamp(4px,1.2vw,6px) clamp(6px,1.8vw,8px);border-radius:7px;font-family:inherit}
   .mode button.on{background:#1e293b;color:#e8eef7}
-  #pad{flex:1;position:relative;border-radius:16px;touch-action:none;
+  #pad{flex:1;min-height:80px;position:relative;border-radius:16px;touch-action:none;
        background:radial-gradient(120% 90% at 50% 0%,#141b26 0%,#0e131b 70%);
        border:1px solid #1d2532;overflow:hidden}
   #hint{position:absolute;inset:0;display:flex;flex-direction:column;
         align-items:center;justify-content:center;gap:6px;color:#3d4a5e;
-        font-size:13px;pointer-events:none;transition:opacity .35s;text-align:center;line-height:1.8}
-  #hint b{font-size:15px;color:#4d5c73;font-weight:600}
-  #hint .hint-line{font-size:13px;color:#43536b;letter-spacing:.5px}
+        font-size:clamp(11px,3vw,13px);pointer-events:none;transition:opacity .35s;text-align:center;line-height:1.8}
+  #hint b{font-size:clamp(13px,3.6vw,15px);color:#4d5c73;font-weight:600}
+  #hint .hint-line{font-size:clamp(11px,3vw,13px);color:#43536b;letter-spacing:.5px}
   #hint .hint-line i{color:#2a3547;font-style:normal;margin:0 4px}
-  #hint .hint-dim{margin-top:14px;font-size:11px;color:#2f3b4d;letter-spacing:.3px}
+  #hint .hint-dim{margin-top:clamp(8px,2vh,14px);font-size:clamp(9.5px,2.6vw,11px);color:#2f3b4d;letter-spacing:.3px}
   #screen{position:absolute;inset:0;display:none;background:#000}
   #screen canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
   #load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
         font-size:12px;color:#64748b}
-  .row{display:flex;gap:7px;margin-top:7px}
-  .row button{flex:1;min-width:0;height:56px;border-radius:13px;border:1px solid #222b39;
-       background:#151b25;color:#cfd8e6;font-size:15px;font-family:inherit;
-       display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .row{display:flex;gap:clamp(4px,1.1vw,8px);margin-top:clamp(4px,0.9vh,8px)}
+  .row button{flex:1;min-width:0;height:clamp(40px,7.2vh,58px);border-radius:clamp(9px,2.4vw,13px);
+       border:1px solid #222b39;background:#151b25;color:#cfd8e6;
+       font-size:clamp(12px,3.6vw,16px);font-family:inherit;
+       display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
   .row button:active{background:#22304a;border-color:#3b6ea8;color:#fff}
-  .row button small{font-size:10px;color:#6b7a90;font-weight:400}
-  .big{font-size:17px;line-height:1}
+  .row button small{font-size:clamp(8.5px,2.4vw,10.5px);color:#6b7a90;font-weight:400}
+  .big{font-size:clamp(14px,4.4vw,18px);line-height:1}
+
+  /* 短屏（浏览器地址栏吃掉高度、老 640 屏）自动压扁 */
+  @media (max-height:700px){
+    .row button{height:clamp(38px,6.6vh,46px)}
+    #hint .hint-dim{display:none}
+    .row{margin-top:4px}
+  }
+  @media (max-height:600px){
+    .row button{height:clamp(34px,6vh,40px)}
+    .row button small{display:none}
+    #hint .hint-line{display:none}
+  }
+  /* 窄屏 320（iPhone SE 一代 / 老安卓） */
+  @media (max-width:340px){
+    .title{font-size:10px}
+    .chip,.mode button{font-size:10.5px}
+  }
   #typer{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));
      display:none;gap:7px;padding:8px;border-radius:14px;background:#111823;
      border:1px solid #253347;box-shadow:0 -10px 34px rgba(0,0,0,.55);z-index:20}
@@ -75,16 +99,20 @@
 <body>
 <div id="app">
   <header>
-    <span class="dot"></span><span class="title">已连接 · v1.5.2.2</span>
-    <span class="spacer"></span>
-    <button class="chip" id="typeBtn">打字</button>
-    <button class="chip" id="holdBtn">按住</button>
-    <button class="chip" id="clipBtn">剪贴板</button>
-    <button class="chip" id="srcBtn">看屏幕</button>
-    <button class="chip" id="sensBtn">1.0×</button>
-    <div class="mode">
-      <button id="m1" class="on">手势</button>
-      <button id="m2">指针</button>
+    <div class="hrow">
+      <span class="dot"></span><span class="title">已连接 · v1.5.2.3</span>
+      <span class="spacer"></span>
+      <div class="mode">
+        <button id="m1" class="on">手势</button>
+        <button id="m2">指针</button>
+      </div>
+      <button class="chip" id="sensBtn">1.0×</button>
+    </div>
+    <div class="hrow chips">
+      <button class="chip" id="typeBtn">打字</button>
+      <button class="chip" id="holdBtn">按住</button>
+      <button class="chip" id="clipBtn">剪贴板</button>
+      <button class="chip" id="srcBtn">看屏幕</button>
     </div>
   </header>
 
