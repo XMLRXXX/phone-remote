@@ -172,7 +172,7 @@
 <div id="app">
   <header>
     <div class="hrow">
-      <span class="dot" id="dot"></span><span class="title" id="connText">已连接 · v1.5.3</span>
+      <span class="dot" id="dot"></span><span class="title" id="connText">已连接 · v1.6.0</span>
       <span class="spacer"></span>
       <button class="chip" id="helpBtn">说明</button>
     </div>
@@ -346,7 +346,7 @@ function send(o){
 function buzz(ms){ if (navigator.vibrate) navigator.vibrate(ms || 6); }
 
 /* ---------- 断线检测：每 3 秒问一次电脑，连续两次没回才算断 ---------- */
-const PAGE_VER  = '1.5.3';
+const PAGE_VER  = '1.6.0';
 const dotEl     = document.getElementById('dot');
 const connText  = document.getElementById('connText');
 const netbar    = document.getElementById('netbar');
@@ -375,7 +375,7 @@ async function pingOnce(){
   try {
     const r = await fetch('/ping?t=' + Date.now(), {cache:'no-store', signal: ctl.signal});
     if (!r.ok) return null;
-    return (await r.text()).trim();          // 电脑回的是 "ok 1.5.3"
+    return (await r.text()).trim();          // 电脑回的是 "ok 1.6.0"
   } catch(e) { return null; }
   finally { clearTimeout(to); }
 }
