@@ -56,6 +56,29 @@
   .row button small{font-size:clamp(8.5px,2.4vw,10.5px);color:#6b7a90;font-weight:400}
   .big{font-size:clamp(14px,4.4vw,18px);line-height:1}
 
+
+  /* 刷抖音模式：整屏只剩上下箭头 + 快退/快进 */
+  #dy{position:fixed;inset:0;z-index:25;display:none;flex-direction:column;
+      gap:clamp(6px,1.6vw,10px);background:#0b0e14;
+      padding:6px;padding-top:calc(6px + env(safe-area-inset-top));
+      padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+  body.dy #dy{display:flex}
+  #dy .dyhead{display:flex;align-items:center;gap:8px;padding:0 2px}
+  #dy .dytitle{font-size:clamp(11px,3vw,13px);color:#7f8da3;letter-spacing:.4px}
+  #dy .dygrid{flex:1;display:grid;grid-template-columns:1fr 1fr;
+      grid-template-rows:1fr 1fr;gap:clamp(6px,1.6vw,10px);min-height:0}
+  #dy .dykey{border:1px solid #222b39;background:#151b25;border-radius:clamp(12px,3.4vw,18px);
+      color:#cfd8e6;display:flex;flex-direction:column;align-items:center;justify-content:center;
+      gap:clamp(4px,1.2vw,8px);font-family:inherit;min-width:0}
+  #dy .dykey .big{font-size:clamp(54px,21vw,104px);line-height:1}
+  #dy .dykey small{font-size:clamp(12px,3.4vw,15px);color:#8b98ad;letter-spacing:.5px}
+  #dy .dykey:active{background:#22304a;border-color:#3b6ea8;color:#fff}
+  #dy .dykey.main{border-color:#2f5c94;background:#16213a}
+  #dy .dykey.main small{color:#9dc0ea}
+  #dy .dyexit{border:1px solid #222a36;background:#161b24;color:#8b98ad;font-family:inherit;
+      font-size:clamp(11px,3vw,12.5px);padding:clamp(5px,1.3vw,7px) clamp(9px,2.4vw,11px);
+      border-radius:8px;white-space:nowrap}
+
   /* 短屏（浏览器地址栏吃掉高度、老 640 屏）自动压扁 */
   @media (max-height:700px){
     .row button{height:clamp(38px,6.6vh,46px)}
@@ -113,7 +136,7 @@
 <div id="app">
   <header>
     <div class="hrow">
-      <span class="dot"></span><span class="title">已连接 · v1.5.2.5</span>
+      <span class="dot"></span><span class="title">已连接 · v1.5.2.6</span>
       <span class="spacer"></span>
       <div class="mode">
         <button id="m1" class="on">手势</button>
@@ -126,6 +149,7 @@
       <button class="chip" id="holdBtn">按住</button>
       <button class="chip" id="clipBtn">剪贴板</button>
       <button class="chip" id="srcBtn">看屏幕</button>
+      <button class="chip" id="dyBtn">抖音</button>
       <button class="chip" id="helpBtn">说明</button>
     </div>
   </header>
@@ -164,6 +188,20 @@
   </div>
 </div>
 
+<div id="dy">
+  <div class="dyhead">
+    <span class="dytitle">刷抖音模式 · 只留四个键</span>
+    <span class="spacer"></span>
+    <button class="dyexit" id="dyExit">退出</button>
+  </div>
+  <div class="dygrid">
+    <button class="dykey" data-k="up"><span class="big">↑</span><small>上一条</small></button>
+    <button class="dykey main" data-k="down"><span class="big">↓</span><small>下一条</small></button>
+    <button class="dykey" data-k="left"><span class="big">←</span><small>退 10 秒</small></button>
+    <button class="dykey" data-k="right"><span class="big">→</span><small>进 10 秒</small></button>
+  </div>
+</div>
+
 <div id="help">
   <div class="inner">
     <h4>手势区（整块深色区域）</h4>
@@ -173,6 +211,14 @@
       <li><b>长按不动 0.6 秒</b>：按住左键不放，这时移动手指就能<b>拖窗口、拖滚动条</b>，抬手松开</li>
       <li><b>上下滑</b>：滚轮（手势模式）</li>
       <li><b>左右滑</b>：视频退 / 进 10 秒（手势模式）</li>
+    </ul>
+
+    <h4>刷抖音模式</h4>
+    <ul>
+      <li>点顶部「<b>抖音</b>」，整屏只剩 ↑ 上一条、↓ 下一条、← 退 10 秒、→ 进 10 秒</li>
+      <li>四个键都<b>按住连发</b>，刷视频按住 ↓ 不放就行</li>
+      <li>退出点右上角「<b>退出</b>」，或者再点一次顶部「抖音」</li>
+      <li>模式会记住，下次打开还是这个界面；要回完整键盘点「退出」</li>
     </ul>
 
     <h4>指针模式</h4>
@@ -497,6 +543,19 @@ holdBtn.addEventListener('click', () => { setHold(!holding); buzz(12); });
 // 切后台、关页面时别把左键卡在按下状态
 window.addEventListener('blur', () => { if (holding) setHold(false); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && holding) setHold(false); });
+
+/* ---------- 刷抖音模式 ---------- */
+const dyBtn  = document.getElementById('dyBtn');
+const dyExit = document.getElementById('dyExit');
+function setDy(on){
+  document.body.classList.toggle('dy', on);
+  dyBtn.classList.toggle('on', on);
+  localStorage.setItem('dy', on ? '1' : '0');
+  buzz(10);
+}
+dyBtn.addEventListener('click', () => setDy(!document.body.classList.contains('dy')));
+dyExit.addEventListener('click', () => setDy(false));
+if (localStorage.getItem('dy') === '1') { document.body.classList.add('dy'); dyBtn.classList.add('on'); }
 
 /* ---------- 底部按键：按住连发 ---------- */
 document.querySelectorAll('[data-k]').forEach(btn => {
