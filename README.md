@@ -218,26 +218,22 @@ Release 里有两个文件，功能完全一样，只是界面外壳不同：
 
 ## 自己编译
 
+Windows 上双击 `build.bat` 就出包，版本号从 `VERSION` 读。手动敲是这两步：
+
 ```bash
-go mod tidy
-goversioninfo -64 -o rsrc_windows_amd64.syso -icon icon.ico -manifest app.manifest versioninfo.json
+goversioninfo -64 -o rsrc_windows_amd64.syso -icon build/icon.ico -manifest build/app.manifest build/versioninfo.json
 
-# 原生版（默认发这个）
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
-  go build -trimpath -ldflags "-H=windowsgui -X main.version=1.8.0" -o PhoneRemote.exe .
-
-# 老 WebView2 版（留作回退，源码在 legacy/）
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
-  go build -trimpath -ldflags "-H=windowsgui -X main.version=1.7.0" -o PhoneRemote-legacy.exe ./legacy
+  go build -trimpath -ldflags "-H=windowsgui -X main.version=$(cat VERSION)" -o PhoneRemote.exe .
 ```
 
-- 依赖：`github.com/skip2/go-qrcode`（二维码，纯 Go 生成位图）和 `golang.org/x/sys`（沿用）。
-  WebView2 那套只在 `legacy/` 里用，编主程序时完全不参与。
-- 根目录是原生版源码：`ui_native.go`（窗口/消息循环/DPI）、`ui_paint.go`（全部绘制）、`w32.go`（Win32 声明与绘制助手）、
-  `qr.go`（二维码）、`state.go`（状态与日志）、`win_util.go`（目录/单实例/日志）。`legacy/` 是 1.7.0 的完整旧实现，
-  两个版本共用 `main.go` 里的 HTTP 服务和手机页面 `page.html`。
-- `-H=windowsgui` 必须加，不然会多一个控制台黑窗；`-manifest app.manifest` 也必须加，里面声明了 per-monitor DPI，不加的话 125%/150% 缩放下窗口只有一半宽、右边全裁掉。
-- `icon.ico` 的图标组 ID 是 **1**（原生版窗口类 `LoadImage` 和托盘取图标都按 1 取），换图标别改 ID。
+`rsrc_windows_amd64.syso` 必须留在根目录——Go 只会自动链接包目录下的 `.syso`，
+放子目录就不生效，exe 会没有图标和版本信息。
+
+- 依赖只有 `github.com/skip2/go-qrcode`（二维码，纯 Go 生成位图）和 `golang.org/x/sys`。
+- `-H=windowsgui` 必须加，不然会多一个控制台黑窗；`-manifest build/app.manifest` 也必须加，
+  里面声明了 per-monitor DPI，不加的话 125%/150% 缩放下窗口只有一半宽、右边全裁掉。
+- `build/icon.ico` 的图标组 ID 是 **1**（窗口类 `LoadImage` 和托盘取图标都按 1 取），换图标别改 ID。
 
 注意：**不要加 `-s -w`**。剥掉符号表之后的 Go 程序（自带一段嵌入资源）很容易被国产杀软按
 「代码混淆器 / HEUR:VirTool/Obfuscator」判成加壳木马，火绒实测会当场删文件。留着符号表体积大 2.6MB，
@@ -246,18 +242,27 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
 ## 目录结构
 
 ```
-main.go              HTTP 服务、配对、各接口（/shot /clip /api /ping /pair /bench）
-page.html            手机端整页，单文件；编译时内嵌，改完必须重新 go build
+main.go              入口、HTTP 服务、配对、各接口（/shot /clip /api /ping /pair /bench）
+state.go             运行状态、日志文件、数据目录
+qr.go                二维码生成
 ui_native.go         窗口创建、消息循环、点击命中判定
 ui_paint.go          双缓冲绘制：二维码、地址、配对码、连接状态、运行日志
 w32.go               user32/gdi32 的 DLL 与常量表
-screen_windows.go    抓屏 + 缩放（面积平均）+ JPEG 编码
-state.go             状态、日志文件、数据目录
+win_util.go          目录、单实例、日志
+screen_windows.go    抓屏、缩放（面积平均）、JPEG 编码
+input_windows.go     模拟键鼠（SendInput）
 tray_windows.go      托盘图标与右键菜单
-qr.go                二维码生成
-legacy/              1.7.0 的 WebView2 老版，不参与编译，见其中的 README
+console_windows.go   控制台隐藏
+firewall_windows.go  首次运行加防火墙规则
+web/page.html        手机端整页，编译时内嵌，改完必须重新 go build
+build/               app.manifest、icon.ico、versioninfo.json（goversioninfo 的输入）
 docs/                截图、开发笔记、界面规范
 ```
+
+带 `_windows.go` / `_other.go` 后缀的是同名成对文件：前者只在 Windows 编、后者在别的平台编出空实现，
+好让 `go vet` 在 Linux 上也能跑。这是 Go 的惯例，不是冗余。
+
+1.7.0 的 WebView2 旧实现已挪到存档库，不在本仓库。
 
 ## 开发与发版
 
