@@ -105,11 +105,7 @@ func setViewMon(i int) {
 }
 
 // grabMonitor 抓指定显示器并压成 JPEG；maxW 为最大宽度（等比缩小）
-var (
-	shotXs      = sync.Pool{New: func() any { b := make([]int32, 0); return &b }}
-	shotYs      = sync.Pool{New: func() any { b := make([]int32, 0); return &b }}
-	shotBufPool = sync.Pool{New: func() any { return new(bytes.Buffer) }}
-)
+var shotBufPool = sync.Pool{New: func() any { return new(bytes.Buffer) }}
 
 func grabMonitor(idx, maxW, quality int) ([]byte, error) {
 	setViewMon(idx)
@@ -169,43 +165,7 @@ func grabMonitor(idx, maxW, quality int) ([]byte, error) {
 		th = 1
 	}
 
-	img := image.NewRGBA(image.Rect(0, 0, tw, th))
-	// 10 80 万像素的循环里每点两次浮点乘太浪费，x 方向的源偏移先算成表；
-	// y 方向的整行偏移也提前算好，内层只剩加法。
-	xs := shotXs.Get().(*[]int32)
-	if cap(*xs) < tw {
-		*xs = make([]int32, tw)
-	}
-	xo := (*xs)[:tw]
-	sx := float64(w) / float64(tw)
-	for x := 0; x < tw; x++ {
-		xo[x] = int32(int(float64(x)*sx) * 4)
-	}
-	ys := shotYs.Get().(*[]int32)
-	if cap(*ys) < th {
-		*ys = make([]int32, th)
-	}
-	yo := (*ys)[:th]
-	sy := float64(h) / float64(th)
-	for y := 0; y < th; y++ {
-		yo[y] = int32(int(float64(y)*sy) * w * 4)
-	}
-
-	for y := 0; y < th; y++ {
-		so := int(yo[y])
-		do := y * img.Stride
-		row := buf[so : so+w*4]
-		for x := 0; x < tw; x++ {
-			p := int(xo[x])
-			q := do + x*4
-			img.Pix[q] = row[p+2]   // B -> R
-			img.Pix[q+1] = row[p+1] // G
-			img.Pix[q+2] = row[p]   // R -> B
-			img.Pix[q+3] = 255
-		}
-	}
-	shotXs.Put(xs)
-	shotYs.Put(ys)
+	img := scaleBGRA(buf, w, h, tw, th)
 
 	bufp := shotBufPool.Get().(*bytes.Buffer)
 	bufp.Reset()
@@ -226,3 +186,116 @@ func grabJPEG(maxW, quality int) ([]byte, error) {
 }
 
 func screenOK() bool { return true }
+
+// scaleBGRA 把 BitBlt 抓到的 32 位 BGRA 转成 RGBA，同时缩到 tw×th。
+//
+// 缩放用面积平均：每个目标像素对应源图上的一小块矩形，块里每个源像素按「被覆盖的面积」
+// 加权平均。原来是最近邻——每个目标点直接取一个源像素，缩小 2560→1920 时三分之一的
+// 像素被整块丢掉，文字边缘会断、细线会消失、画面一动就闪。面积平均把丢掉的信息摊回来，
+// 同样分辨率下明显更干净。
+//
+// 权重用 8.8 定点（分母 256）：行列权重各归一到 256，两者相乘恰好 65536，累加后右移 16 位
+// 得到 0-255，不会因为逐项取整而整体偏暗。
+func scaleBGRA(buf []byte, sw, sh, tw, th int) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, tw, th))
+	if tw == sw && th == sh {
+		// 不缩放：只做通道交换
+		for y := 0; y < th; y++ {
+			src := buf[y*sw*4 : (y+1)*sw*4]
+			dst := img.Pix[y*img.Stride:]
+			for x := 0; x < tw; x++ {
+				dst[x*4] = src[x*4+2]
+				dst[x*4+1] = src[x*4+1]
+				dst[x*4+2] = src[x*4]
+				dst[x*4+3] = 255
+			}
+		}
+		return img
+	}
+
+	ci, cw, cs := tapTable(tw, sw)
+	ri, rw, rs := tapTable(th, sh)
+
+	for y := 0; y < th; y++ {
+		dst := img.Pix[y*img.Stride:]
+		y0, y1 := rs[y], rs[y+1]
+		for x := 0; x < tw; x++ {
+			var r, g, b uint32
+			x0, x1 := cs[x], cs[x+1]
+			for ky := y0; ky < y1; ky++ {
+				wy := uint32(rw[ky])
+				rowOff := int(ri[ky]) * sw * 4
+				for kx := x0; kx < x1; kx++ {
+					wp := wy * uint32(cw[kx]) // 最大 256*256 = 65536
+					p := rowOff + int(ci[kx])*4
+					b += wp * uint32(buf[p])
+					g += wp * uint32(buf[p+1])
+					r += wp * uint32(buf[p+2])
+				}
+			}
+			dst[x*4] = byte(r >> 16)
+			dst[x*4+1] = byte(g >> 16)
+			dst[x*4+2] = byte(b >> 16)
+			dst[x*4+3] = 255
+		}
+	}
+	return img
+}
+
+// tapTable 为一维缩放准备抽头：目标第 i 个采样点覆盖源区间 [i*s, (i+1)*s)，
+// 按源像素的整数边界切成若干段，每段权重 = 覆盖长度 / s，用 8.8 定点表示（总和 256）。
+func tapTable(dn, sn int) (idx []int32, wt []uint16, start []int32) {
+	start = make([]int32, dn+1)
+	scale := float64(sn) / float64(dn)
+	for i := 0; i < dn; i++ {
+		start[i] = int32(len(idx))
+		a := float64(i) * scale
+		b := float64(i+1) * scale
+		for j := int(a); float64(j) < b; j++ {
+			lo, hi := a, b
+			if float64(j) > lo {
+				lo = float64(j)
+			}
+			if float64(j+1) < hi {
+				hi = float64(j + 1)
+			}
+			if hi <= lo {
+				continue
+			}
+			wq := (hi - lo) / scale * 256
+			if wq < 1 {
+				wq = 1
+			}
+			jj := j
+			if jj >= sn {
+				jj = sn - 1
+			}
+			idx = append(idx, int32(jj))
+			wt = append(wt, uint16(wq))
+		}
+	}
+	start[dn] = int32(len(idx))
+	// 取整会让每行权重总和偏离 256，差多少补到最大的那一项上，保证亮度不偏
+	for i := 0; i < dn; i++ {
+		var sum int
+		mi := int(start[i])
+		for k := start[i]; k < start[i+1]; k++ {
+			sum += int(wt[k])
+			if wt[k] > wt[mi] {
+				mi = int(k)
+			}
+		}
+		if sum == 0 || sum == 256 {
+			continue
+		}
+		nv := int(wt[mi]) + (256 - sum)
+		if nv < 1 {
+			nv = 1
+		}
+		if nv > 256 {
+			nv = 256
+		}
+		wt[mi] = uint16(nv)
+	}
+	return
+}

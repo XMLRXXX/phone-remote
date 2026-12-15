@@ -566,7 +566,7 @@ function setMode(m, silent){
 
 /* ---------- 看屏幕 ---------- */
 // 画质档：同时决定抓图宽度/JPEG 质量和刷新间隔。网络差就「流畅」，要点小按钮/横屏就「高清」
-const QMAP = {low:{ms:240}, mid:{ms:300}, high:{ms:380}};
+const QMAP = {low:{ms:240}, mid:{ms:300}, high:{ms:420}};
 let qLevel = localStorage.getItem('shotq') || 'mid';
 if (!QMAP[qLevel]) qLevel = 'mid';
 let monIdx = parseInt(localStorage.getItem('shotm') || '0', 10) || 0;

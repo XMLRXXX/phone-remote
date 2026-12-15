@@ -352,7 +352,7 @@ func main() {
 		case "low":
 			maxW, quality = 960, 50
 		case "high":
-			maxW, quality = 1920, 85
+			maxW, quality = 2560, 88
 		}
 		mi, _ := strconv.Atoi(r.URL.Query().Get("m"))
 		b, err := grabMonitor(mi, maxW, quality)
@@ -374,7 +374,7 @@ func main() {
 		cases := []struct {
 			name          string
 			maxW, quality int
-		}{{"low", 960, 50}, {"mid", 1440, 68}, {"high", 1920, 85}, {"uhd", 2560, 88}}
+		}{{"low", 960, 50}, {"mid", 1440, 68}, {"high", 2560, 88}}
 		var b strings.Builder
 		for _, c := range cases {
 			var best, worst, total int64
