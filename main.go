@@ -434,15 +434,8 @@ func main() {
 		addLog("手机地址 %s", phoneURL())
 	}
 
-	deskURL, err := startDeskServer()
-	if err != nil {
-		messageBox(appTitle, "桌面界面起不来："+err.Error())
-		return
-	}
-	addLog("桌面界面已就绪")
-
 	go func() { _ = (&http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}).Serve(ln) }()
 
 	startTray()
-	runUI(deskURL)
+	runUI()
 }

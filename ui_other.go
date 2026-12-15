@@ -19,9 +19,8 @@ func singleInstance() bool { return true }
 
 func activateExisting() bool { return false }
 
-func webview2Version() string { return "" }
-
-func runUI(url string) {
-	fmt.Println(url)
+// runUI 在非 Windows 上只是把地址打出来，方便在别的系统上跑服务端调试
+func runUI() {
+	fmt.Println(phoneURL())
 	time.Sleep(time.Hour)
 }

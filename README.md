@@ -2,9 +2,9 @@
 
 躺床上刷抖音用的。手机当电脑的键盘鼠标，不用起身。
 
-Windows 单文件 exe，9.5MB。手机不装 App，扫个码就能用。
+Windows 单文件 exe，8.9MB。手机不装 App，扫个码就能用。
 
-电脑端是一个正经窗口（WebView2），不是黑乎乎的控制台：二维码、地址、配对码、连接状态、运行记录都在一屏里。右下角托盘常驻，右键有菜单。
+电脑端是**原生 Win32 窗口**（Go 直接调 user32/gdi32 自绘，不带 WebView2、不依赖 Edge 运行时）：二维码、地址、配对码、连接状态、运行记录都在一屏里。右下角托盘常驻，右键有菜单。启动 80ms 左右，进程内存十几 MB，比 1.7.0 的 WebView2 版轻一截。
 
 [![release](https://img.shields.io/github/v/release/XMLRXXX/phone-remote?label=release)](https://github.com/XMLRXXX/phone-remote/releases/latest)
 [![downloads](https://img.shields.io/github/downloads/XMLRXXX/phone-remote/total?label=downloads)](https://github.com/XMLRXXX/phone-remote/releases)
@@ -69,7 +69,7 @@ Windows 单文件 exe，9.5MB。手机不装 App，扫个码就能用。
 | 运行记录 | 最近 5 条事件 | 连不上先看这里：启动、防火墙、手机配对都记 |
 | 托盘图标 | 右下角通知区 | 左键叫回窗口；右键菜单：打开界面 / 复制手机地址 / 换一个配对码 / 退出 |
 
-窗口默认 640×720，可以拉大，最小 560×600；带 DPI 清单，125% / 150% 缩放下字不会糊，也不会把右边裁掉。
+窗口默认 640×640（150% 缩放下实际 960×960），可以拉大，最小 460×560；带 DPI 感知，125% / 150% 缩放下字不会糊，也不会把右边裁掉。拉高窗口时运行记录卡片最多长到 5 行的高度，不会撑成一整片空框。
 托盘图标可能被 Windows 11 收进 `^` 里，点开就能看到。
 
 ## 用法（按场景）
@@ -206,18 +206,40 @@ Windows 单文件 exe，9.5MB。手机不装 App，扫个码就能用。
 - **没有代码签名证书**。exe 没做数字签名，第一次运行 Windows 会弹「Windows 已保护你的电脑」，点「更多信息 → 仍要运行」。
   签名证书一年几千元，这笔钱不花，所以杀软偶尔误报也只能靠 `SHA256SUMS.txt` 自证文件没被改过。
 
+## 两个 exe
+
+Release 里有两个文件，功能完全一样，只是界面外壳不同：
+
+| 文件 | 界面 | 体积 | 什么时候用 |
+| --- | --- | --- | --- |
+| `PhoneRemote.exe` | 原生 Win32 自绘（1.8.0 起） | 8.9MB | 默认用这个，启动快、不依赖 Edge |
+| `PhoneRemote-legacy.exe` | 内嵌 WebView2 网页 | 9.5MB | 新界面在你这台机器上出问题（花屏、字糊、点了没反应）时回退用 |
+
+两个版本读写同一份数据目录 `%LOCALAPPDATA%\TinyTools\PhoneRemote`，退出一个再开另一个就行，不用清配置。
+手机端页面是同一份，换 exe 不影响已经绑定的手机。
+
 ## 自己编译
 
 ```bash
 go mod tidy
 goversioninfo -64 -o rsrc_windows_amd64.syso -icon icon.ico -manifest app.manifest versioninfo.json
+
+# 原生版（默认发这个）
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
-  go build -trimpath -ldflags "-H=windowsgui -X main.version=1.7.0" -o PhoneRemote.exe .
+  go build -trimpath -ldflags "-H=windowsgui -X main.version=1.8.0" -o PhoneRemote.exe .
+
+# 老 WebView2 版（留作回退，源码在 legacy/）
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
+  go build -trimpath -ldflags "-H=windowsgui -X main.version=1.7.0" -o PhoneRemote-legacy.exe ./legacy
 ```
 
-- 只有两个依赖：`github.com/jchv/go-webview2`（窗口）和 `golang.org/x/sys`（注册表读 WebView2 版本），都是纯 Go，不需要 CGO。
+- 依赖：`github.com/skip2/go-qrcode`（二维码，纯 Go 生成位图）和 `golang.org/x/sys`（沿用）。
+  WebView2 那套只在 `legacy/` 里用，编主程序时完全不参与。
+- 根目录是原生版源码：`ui_native.go`（窗口/消息循环/DPI）、`ui_paint.go`（全部绘制）、`w32.go`（Win32 声明与绘制助手）、
+  `qr.go`（二维码）、`state.go`（状态与日志）、`win_util.go`（目录/单实例/日志）。`legacy/` 是 1.7.0 的完整旧实现，
+  两个版本共用 `main.go` 里的 HTTP 服务和手机页面 `page.html`。
 - `-H=windowsgui` 必须加，不然会多一个控制台黑窗；`-manifest app.manifest` 也必须加，里面声明了 per-monitor DPI，不加的话 125%/150% 缩放下窗口只有一半宽、右边全裁掉。
-- `icon.ico` 的图标组 ID 是 **1**（`WindowOptions.IconId` 和托盘 `LoadImage` 都按 1 取），换图标别改 ID。
+- `icon.ico` 的图标组 ID 是 **1**（原生版窗口类 `LoadImage` 和托盘取图标都按 1 取），换图标别改 ID。
 
 注意：**不要加 `-s -w`**。剥掉符号表之后的 Go 程序（自带一段嵌入资源）很容易被国产杀软按
 「代码混淆器 / HEUR:VirTool/Obfuscator」判成加壳木马，火绒实测会当场删文件。留着符号表体积大 2.6MB，
