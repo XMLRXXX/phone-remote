@@ -10,7 +10,7 @@ echo [1/3] 生成资源与版本信息
 goversioninfo -64 -o rsrc_windows_amd64.syso -icon build\icon.ico -manifest build\app.manifest build\versioninfo.json
 if errorlevel 1 goto :fail
 
-echo [2/3] 编译 1.8.7
+echo [2/3] 编译 %VER%
 set GOOS=windows
 set GOARCH=amd64
 set CGO_ENABLED=0
