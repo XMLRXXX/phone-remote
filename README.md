@@ -221,14 +221,16 @@ Release 里有两个文件，功能完全一样，只是界面外壳不同：
 Windows 上双击 `build.bat` 就出包，版本号从 `VERSION` 读。手动敲是这两步：
 
 ```bash
-goversioninfo -64 -o rsrc_windows_amd64.syso -icon build/icon.ico -manifest build/app.manifest build/versioninfo.json
+goversioninfo -64 -o cmd/phoneremote/rsrc_windows_amd64.syso \
+  -icon build/icon.ico -manifest build/app.manifest build/versioninfo.json
 
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
-  go build -trimpath -ldflags "-H=windowsgui -X main.version=$(cat VERSION)" -o PhoneRemote.exe .
+  go build -trimpath -ldflags "-H=windowsgui -X main.version=$(cat VERSION)" \
+  -o PhoneRemote.exe ./cmd/phoneremote
 ```
 
-`rsrc_windows_amd64.syso` 必须留在根目录——Go 只会自动链接包目录下的 `.syso`，
-放子目录就不生效，exe 会没有图标和版本信息。
+`rsrc_windows_amd64.syso` 必须和 `main.go` 同目录（也就是 `cmd/phoneremote/`）——Go 只会自动链接
+包目录下的 `.syso`，放到仓库根目录不会生效，exe 会没有图标和版本信息。
 
 - 依赖只有 `github.com/skip2/go-qrcode`（二维码，纯 Go 生成位图）和 `golang.org/x/sys`。
 - `-H=windowsgui` 必须加，不然会多一个控制台黑窗；`-manifest build/app.manifest` 也必须加，
@@ -242,25 +244,37 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
 ## 目录结构
 
 ```
-main.go              入口、HTTP 服务、配对、各接口（/shot /clip /api /ping /pair /bench）
-state.go             运行状态、日志文件、数据目录
-qr.go                二维码生成
-ui_native.go         窗口创建、消息循环、点击命中判定
-ui_paint.go          双缓冲绘制：二维码、地址、配对码、连接状态、运行日志
-w32.go               user32/gdi32 的 DLL 与常量表
-win_util.go          目录、单实例、日志
-screen_windows.go    抓屏、缩放（面积平均）、JPEG 编码
-input_windows.go     模拟键鼠（SendInput）
-tray_windows.go      托盘图标与右键菜单
-console_windows.go   控制台隐藏
-firewall_windows.go  首次运行加防火墙规则
-web/page.html        手机端整页，编译时内嵌，改完必须重新 go build
-build/               app.manifest、icon.ico、versioninfo.json（goversioninfo 的输入）
-docs/                截图、开发笔记、界面规范
+cmd/phoneremote/
+  main.go        可执行入口，十几行，只做 app.Run(version)
+  rsrc_*.syso    图标 / 清单 / 版本资源，必须和 main 包同目录
+internal/app/
+  main.go        Run()、HTTP 服务、配对、各接口（/shot /clip /api /ping /pair /bench）
+  state.go       运行状态、日志文件、数据目录
+  qr.go          二维码生成
+  ui_native.go   窗口创建、消息循环、点击命中判定
+  ui_paint.go    双缓冲绘制：二维码、地址、配对码、连接状态、运行日志
+  w32.go         user32/gdi32 的 DLL 与常量表
+  win_util.go    目录、单实例、日志
+  screen_*.go    抓屏、缩放（面积平均）、JPEG 编码
+  input_*.go     模拟键鼠（SendInput）
+  tray_*.go      托盘图标与右键菜单
+  console_*.go   控制台隐藏
+  firewall_*.go  首次运行加防火墙规则
+  web/page.html  手机端整页，编译时内嵌，改完必须重新 go build
+build/           app.manifest、icon.ico、versioninfo.json（goversioninfo 的输入）
+docs/            截图、开发笔记、界面规范
 ```
+
+根目录只放项目元数据，代码全在 `cmd/` 和 `internal/` 下。这么排是因为 Go 的 `main` 包必须平铺在
+一个目录里，直接用根目录当包会摊出二十个 `.go` 文件。
+
+`internal/` 是 Go 的硬约束：这个目录及其子包只能被本模块内的代码 import，外人拿不到，等于天然的封装。
 
 带 `_windows.go` / `_other.go` 后缀的是同名成对文件：前者只在 Windows 编、后者在别的平台编出空实现，
 好让 `go vet` 在 Linux 上也能跑。这是 Go 的惯例，不是冗余。
+
+`rsrc_*.syso` 只能放在 `cmd/phoneremote/` 里。放别处不报错，但 exe 会没有图标、没有版本信息、
+也没有 per-monitor DPI 声明——125%/150% 缩放下窗口只有一半宽。这个问题排查起来很费时间，记住就行。
 
 1.7.0 的 WebView2 旧实现已挪到存档库，不在本仓库。
 

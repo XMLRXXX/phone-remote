@@ -1,4 +1,4 @@
-package main
+package app
 
 import (
 	"crypto/rand"
@@ -235,7 +235,11 @@ color:#fff;font-size:15px;font-family:inherit}
 </form>
 </div></body></html>`
 
-func main() {
+// Run 启动整个程序：解析命令行、起 HTTP 服务、开窗口。
+// 由 cmd/phoneremote 调用，版本号由那边传进来，保证 -ldflags -X main.version 只作用一个地方。
+func Run(v string) {
+	version = v
+
 	showVer := flag.Bool("version", false, "看版本")
 	flag.BoolVar(showVer, "v", false, "看版本")
 	port := flag.Int("port", 8000, "监听端口")
