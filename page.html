@@ -223,6 +223,17 @@
   /* 全屏进去以后，画面吃满整块，别留着那 52px 给顶栏 */
   #screen:fullscreen,#screen:-webkit-full-screen{width:100vw;height:100vh;background:#000}
   #screen:fullscreen canvas,#screen:-webkit-full-screen canvas{top:0;height:100%}
+  /* 伪横屏：不依赖手机自动旋转，把画面层整体转 90 度铺满竖屏，手机横过来拿就是正的大画面 */
+  body.rot #screen{position:fixed;left:50%;top:50%;width:100vh;height:100vw;
+     transform:translate(-50%,-50%) rotate(90deg);transform-origin:center center;
+     display:block !important;background:#000;z-index:40}
+  @supports (width:100dvh){
+    body.rot #screen{width:100dvh;height:100dvw}
+  }
+  body.rot #shotCv{top:0;height:100%;width:100%}
+  /* 按钮条得留在旋转外面，不然字是躺着的 */
+  body.rot #qbar{position:fixed;left:8px;right:8px;top:calc(6px + env(safe-area-inset-top));z-index:60}
+  #rotBtn.on,#fsBtn.on{background:#1d4ed8;border-color:#2563eb;color:#fff}
   #qbar .mon{display:flex;gap:6px}
   #clipSend{background:#1d4ed8;color:#fff}
   #clipGet{background:#1e293b;color:#cfd8e6;border:1px solid #2b3a4f}
@@ -258,6 +269,7 @@
         <button class="qb" data-q="high">清晰</button>
         <span class="spacer"></span>
         <div class="mon" id="monSeg"></div>
+        <button class="qb" id="rotBtn">横屏</button>
         <button class="qb" id="fsBtn">全屏</button>
       </div>
       <div id="load">连接画面…</div>
@@ -327,7 +339,8 @@
     <ul>
       <li><b>看屏幕</b>：手机上显示电脑画面，点画面哪里就等于点电脑哪里，适合点菜单里的小按钮；再点一次退出</li>
       <li><b>看屏幕的画质档</b>：左上角三档「流畅 / 均衡 / 清晰」，卡就点流畅（刷新快、字略糊），要点小字就点清晰（刷新慢）</li>
-      <li><b>看屏幕的全屏</b>：左上角最右边「全屏」，点一下画面铺满、多数安卓机会自动转成横屏，再点「退出」回来；双击画面也能切</li>
+      <li><b>看屏幕的「横屏」</b>：左上角最右边。点一下画面自己转 90 度铺满，<b>手机横着拿</b>就是正的大画面，不用开系统的自动旋转；再点「竖屏」回来</li>
+      <li><b>看屏幕的「全屏」</b>：把浏览器地址栏也藏掉，画面更大。可以先用「横屏」再点「全屏」；双击画面也能切全屏</li>
       <li><b>多显示器</b>：左上角出现「屏1 / 屏2」时说明接了多块屏，选哪块就抓哪块、点哪块，切换后点位置跟着走，不会点到另一块屏上</li>
       <li><b>看屏幕时不锁屏</b>：只要这个页面在前台，手机会自己保持常亮（浏览器支持才行）</li>
       <li><b>组合键</b>：复制 / 粘贴 / 剪切 / 全选 / 撤销 / 切窗口 / 显示桌面 / 刷新，点一下发到电脑。目标窗口要先有焦点</li>
@@ -617,6 +630,7 @@ srcBtn.addEventListener('click', () => {
   // 进看屏幕就把那条下拉引导收掉，别挡着画质档和全屏
   const _g = document.getElementById('guide');
   if (_g) _g.classList.remove('show');
+  if (!viewing && rotated) setRot(false);        // 退出画面时把横屏收掉
   srcBtn.classList.toggle('on', viewing);
   srcBtn.textContent = viewing ? '退出画面' : '看屏幕';
   screenBox.style.display = viewing ? 'block' : 'none';
@@ -713,6 +727,31 @@ async function toggleFs(){
 if (fsBtn) fsBtn.addEventListener('click', toggleFs);
 syncFs();
 
+/* ---------- 横屏（伪横屏）：手机竖着拿也能看大画面 ----------
+   真实的全屏 + 锁定方向要 HTTPS，这套东西在内网 http 下用不了，
+   所以直接转画面本身：不依赖系统自动旋转，用户把手机横过来拿就行。 */
+let rotated = false;
+const rotBtn = document.getElementById('rotBtn');
+
+function setRot(on){
+  rotated = on;
+  document.body.classList.toggle('rot', on);
+  const bar = document.getElementById('qbar');
+  const scr = document.getElementById('screen');
+  if (on) {
+    if (viewing) document.body.appendChild(bar);   // 挪出旋转容器，按钮保持正立
+    document.body.style.overflow = 'hidden';
+  } else {
+    if (bar.parentElement !== scr) scr.appendChild(bar);
+    document.body.style.overflow = '';
+  }
+  if (rotBtn){
+    rotBtn.textContent = on ? '竖屏' : '横屏';
+    rotBtn.classList.toggle('on', on);
+  }
+}
+if (rotBtn) rotBtn.addEventListener('click', () => setRot(!rotated));
+
 // 双击屏幕区域也能切全屏（手机端）
 screenBox.addEventListener('dblclick', () => { if (!fsOn()) toggleFs(); });
 
@@ -720,12 +759,26 @@ screenBox.addEventListener('dblclick', () => { if (!fsOn()) toggleFs(); });
 function tapToPoint(cx, cy){
   const iw = shotCv.width, ih = shotCv.height;
   if (!iw || !ih) return null;
-  const r = shotCv.getBoundingClientRect();
-  const s = Math.min(r.width / iw, r.height / ih);
-  const dw = iw * s, dh = ih * s;
-  const ox = r.left + (r.width - dw) / 2;
-  const oy = r.top + (r.height - dh) / 2;
-  const fx = (cx - ox) / dw, fy = (cy - oy) / dh;
+  let fx, fy;
+  if (rotated){
+    // 画面层被顺时针转了 90°。先把触点转回「没旋转时那块横着的框」的坐标：
+    // 视觉点 (X,Y) 逆变换成未旋转框里的 (u,v)，其中 u = Y，v = 视口宽 - X
+    const VW = window.innerWidth, VH = window.innerHeight;
+    const u = cy, v = VW - cx;
+    const bw = VH, bh = VW;             // 未旋转时的框：宽=视口高，高=视口宽
+    const s = Math.min(bw / iw, bh / ih);
+    const dw = iw * s, dh = ih * s;
+    const ox = (bw - dw) / 2, oy = (bh - dh) / 2;
+    fx = (u - ox) / dw; fy = (v - oy) / dh;
+  } else {
+    const r = shotCv.getBoundingClientRect();
+    const s = Math.min(r.width / iw, r.height / ih);
+    const dw = iw * s, dh = ih * s;
+    const ox = r.left + (r.width - dw) / 2;
+    const oy = r.top + (r.height - dh) / 2;
+    fx = (cx - ox) / dw; fy = (cy - oy) / dh;
+  }
+  if (!isFinite(fx) || !isFinite(fy)) return null;
   if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return null;
   return {x: fx, y: fy};
 }
