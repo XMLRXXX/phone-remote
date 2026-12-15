@@ -219,6 +219,10 @@
      background:rgba(17,24,35,.88);color:#9aa8bd;font-size:12.5px;font-family:inherit}
   #qbar .qb.on{background:#1d4ed8;border-color:#2563eb;color:#fff;font-weight:600}
   #qbar .spacer{flex:1}
+  #fsBtn{font-weight:600}
+  /* 全屏进去以后，画面吃满整块，别留着那 52px 给顶栏 */
+  #screen:fullscreen,#screen:-webkit-full-screen{width:100vw;height:100vh;background:#000}
+  #screen:fullscreen canvas,#screen:-webkit-full-screen canvas{top:0;height:100%}
   #qbar .mon{display:flex;gap:6px}
   #clipSend{background:#1d4ed8;color:#fff}
   #clipGet{background:#1e293b;color:#cfd8e6;border:1px solid #2b3a4f}
@@ -254,6 +258,7 @@
         <button class="qb" data-q="high">清晰</button>
         <span class="spacer"></span>
         <div class="mon" id="monSeg"></div>
+        <button class="qb" id="fsBtn">全屏</button>
       </div>
       <div id="load">连接画面…</div>
     </div>
@@ -322,6 +327,7 @@
     <ul>
       <li><b>看屏幕</b>：手机上显示电脑画面，点画面哪里就等于点电脑哪里，适合点菜单里的小按钮；再点一次退出</li>
       <li><b>看屏幕的画质档</b>：左上角三档「流畅 / 均衡 / 清晰」，卡就点流畅（刷新快、字略糊），要点小字就点清晰（刷新慢）</li>
+      <li><b>看屏幕的全屏</b>：左上角最右边「全屏」，点一下画面铺满、多数安卓机会自动转成横屏，再点「退出」回来；双击画面也能切</li>
       <li><b>多显示器</b>：左上角出现「屏1 / 屏2」时说明接了多块屏，选哪块就抓哪块、点哪块，切换后点位置跟着走，不会点到另一块屏上</li>
       <li><b>看屏幕时不锁屏</b>：只要这个页面在前台，手机会自己保持常亮（浏览器支持才行）</li>
       <li><b>组合键</b>：复制 / 粘贴 / 剪切 / 全选 / 撤销 / 切窗口 / 显示桌面 / 刷新，点一下发到电脑。目标窗口要先有焦点</li>
@@ -548,6 +554,24 @@ qBtns.forEach(b => b.addEventListener('click', () => {
   if (viewing && !busy) pull();
 }));
 
+/* 这排按钮浮在触控板里面，而 pad 的 touchstart 是无条件 preventDefault 的，
+   浏览器因此不再合成 click —— 按钮看着能点，其实什么都没发生。
+   这里自己接管触摸事件：挡住冒泡，然后手动 click。 */
+(function(){
+  const bar = document.getElementById('qbar');
+  bar.addEventListener('touchstart', e => {
+    e.stopPropagation();
+    const b = e.target.closest ? e.target.closest('.qb') : null;
+    if (!b) return;
+    e.preventDefault();
+    // 全屏必须是「用户手势」里直接调用，绕一层 click() 有些浏览器会拒绝
+    if (b.id === 'fsBtn') { toggleFs(); return; }
+    b.click();
+  }, {passive:false});
+  ['touchmove','touchend','touchcancel'].forEach(t =>
+    bar.addEventListener(t, e => e.stopPropagation(), {passive:true}));
+})();
+
 async function loadMons(){
   try{
     const r = await fetch('/monitors?t=' + Date.now(), {cache:'no-store'});
@@ -590,6 +614,9 @@ document.addEventListener('visibilitychange', () => {
 
 srcBtn.addEventListener('click', () => {
   viewing = !viewing;
+  // 进看屏幕就把那条下拉引导收掉，别挡着画质档和全屏
+  const _g = document.getElementById('guide');
+  if (_g) _g.classList.remove('show');
   srcBtn.classList.toggle('on', viewing);
   srcBtn.textContent = viewing ? '退出画面' : '看屏幕';
   screenBox.style.display = viewing ? 'block' : 'none';
@@ -654,11 +681,40 @@ async function loop(){
   if (viewing) pullTimer = setTimeout(loop, QMAP[qLevel].ms);
 }
 
-// 双击屏幕区域切全屏显示（手机端）
-screenBox.addEventListener('dblclick', () => {
-  const el = document.documentElement;
-  if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen();
-});
+/* ---------- 全屏：竖屏看画面太窄，全屏顺手把手机锁成横屏 ---------- */
+const fsBtn = document.getElementById('fsBtn');
+function fsOn(){ return document.fullscreenElement || document.webkitFullscreenElement || null; }
+function syncFs(){
+  if (fsBtn) fsBtn.textContent = fsOn() ? '退出' : '全屏';
+}
+document.addEventListener('fullscreenchange', syncFs);
+document.addEventListener('webkitfullscreenchange', syncFs);
+
+async function toggleFs(){
+  try{
+    if (fsOn()){
+      if (screen.orientation && screen.orientation.unlock) { try{ screen.orientation.unlock(); }catch(_){} }
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    } else {
+      if (screenBox.requestFullscreen) await screenBox.requestFullscreen();
+      else if (screenBox.webkitRequestFullscreen) screenBox.webkitRequestFullscreen();
+      else { showTip('这台手机的浏览器不让网页全屏，试试双击画面', 2600); return; }
+      // 全屏之后才有资格锁方向；锁不上就算了，横过来看也一样
+      if (screen.orientation && screen.orientation.lock) {
+        try { await screen.orientation.lock('landscape'); } catch(_) {}
+      }
+    }
+  } catch(e){
+    showTip('全屏没打开，这台手机的浏览器可能不支持', 2600);
+  }
+  syncFs();
+}
+if (fsBtn) fsBtn.addEventListener('click', toggleFs);
+syncFs();
+
+// 双击屏幕区域也能切全屏（手机端）
+screenBox.addEventListener('dblclick', () => { if (!fsOn()) toggleFs(); });
 
 // 把触点换算成屏幕比例
 function tapToPoint(cx, cy){
