@@ -243,6 +243,22 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
 「代码混淆器 / HEUR:VirTool/Obfuscator」判成加壳木马，火绒实测会当场删文件。留着符号表体积大 2.6MB，
 但不会被误杀。
 
+## 目录结构
+
+```
+main.go              HTTP 服务、配对、各接口（/shot /clip /api /ping /pair /bench）
+page.html            手机端整页，单文件；编译时内嵌，改完必须重新 go build
+ui_native.go         窗口创建、消息循环、点击命中判定
+ui_paint.go          双缓冲绘制：二维码、地址、配对码、连接状态、运行日志
+w32.go               user32/gdi32 的 DLL 与常量表
+screen_windows.go    抓屏 + 缩放（面积平均）+ JPEG 编码
+state.go             状态、日志文件、数据目录
+tray_windows.go      托盘图标与右键菜单
+qr.go                二维码生成
+legacy/              1.7.0 的 WebView2 老版，不参与编译，见其中的 README
+docs/                截图、开发笔记、界面规范
+```
+
 ## 开发与发版
 
 只做维护时才需要看：界面硬指标（触控 44px、对比度、状态不只靠颜色）、发版流程与版本号规则、SHA256SUMS 的用法，都整理在 [docs/dev-notes.md](docs/dev-notes.md)。
