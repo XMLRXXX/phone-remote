@@ -7,6 +7,7 @@ import (
 	"errors"
 	"image"
 	"image/jpeg"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"unsafe"
@@ -104,6 +105,12 @@ func setViewMon(i int) {
 }
 
 // grabMonitor 抓指定显示器并压成 JPEG；maxW 为最大宽度（等比缩小）
+var (
+	shotXs      = sync.Pool{New: func() any { b := make([]int32, 0); return &b }}
+	shotYs      = sync.Pool{New: func() any { b := make([]int32, 0); return &b }}
+	shotBufPool = sync.Pool{New: func() any { return new(bytes.Buffer) }}
+)
+
 func grabMonitor(idx, maxW, quality int) ([]byte, error) {
 	setViewMon(idx)
 	r := shotRect()
@@ -163,27 +170,54 @@ func grabMonitor(idx, maxW, quality int) ([]byte, error) {
 	}
 
 	img := image.NewRGBA(image.Rect(0, 0, tw, th))
+	// 10 80 万像素的循环里每点两次浮点乘太浪费，x 方向的源偏移先算成表；
+	// y 方向的整行偏移也提前算好，内层只剩加法。
+	xs := shotXs.Get().(*[]int32)
+	if cap(*xs) < tw {
+		*xs = make([]int32, tw)
+	}
+	xo := (*xs)[:tw]
 	sx := float64(w) / float64(tw)
+	for x := 0; x < tw; x++ {
+		xo[x] = int32(int(float64(x)*sx) * 4)
+	}
+	ys := shotYs.Get().(*[]int32)
+	if cap(*ys) < th {
+		*ys = make([]int32, th)
+	}
+	yo := (*ys)[:th]
 	sy := float64(h) / float64(th)
 	for y := 0; y < th; y++ {
-		so := int(float64(y)*sy) * w * 4
+		yo[y] = int32(int(float64(y)*sy) * w * 4)
+	}
+
+	for y := 0; y < th; y++ {
+		so := int(yo[y])
 		do := y * img.Stride
+		row := buf[so : so+w*4]
 		for x := 0; x < tw; x++ {
-			p := so + int(float64(x)*sx)*4
+			p := int(xo[x])
 			q := do + x*4
-			img.Pix[q] = buf[p+2]   // B -> R
-			img.Pix[q+1] = buf[p+1] // G
-			img.Pix[q+2] = buf[p]   // R -> B
+			img.Pix[q] = row[p+2]   // B -> R
+			img.Pix[q+1] = row[p+1] // G
+			img.Pix[q+2] = row[p]   // R -> B
 			img.Pix[q+3] = 255
 		}
 	}
+	shotXs.Put(xs)
+	shotYs.Put(ys)
 
-	var out bytes.Buffer
+	bufp := shotBufPool.Get().(*bytes.Buffer)
+	bufp.Reset()
 	enc := jpeg.Options{Quality: quality}
-	if err := jpeg.Encode(&out, img, &enc); err != nil {
+	if err := jpeg.Encode(bufp, img, &enc); err != nil {
+		shotBufPool.Put(bufp)
 		return nil, err
 	}
-	return out.Bytes(), nil
+	out := make([]byte, bufp.Len())
+	copy(out, bufp.Bytes())
+	shotBufPool.Put(bufp)
+	return out, nil
 }
 
 // 兼容老调用：抓主屏

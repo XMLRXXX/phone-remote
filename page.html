@@ -39,6 +39,7 @@
        background:radial-gradient(120% 90% at 50% 0%,#141b26 0%,#0e131b 70%);
        border:1px solid #1d2532;overflow:hidden}
   #pad.pointer{border-color:#2f5c94;box-shadow:inset 0 0 0 1px rgba(37,99,235,.18)}
+  body.nohint #hint{display:none !important}
   #hint{position:absolute;inset:0;display:flex;flex-direction:column;
         align-items:center;justify-content:center;gap:6px;color:#7d8ea6;
         font-size:clamp(11px,3vw,13px);pointer-events:none;transition:opacity .35s;text-align:center;line-height:1.8}
@@ -248,6 +249,7 @@
     <div class="hrow">
       <span class="dot" id="dot"></span><span class="title" id="connText">已连接 · v__VER__</span><button class="rld" id="reloadBtn" aria-label="重新加载页面" title="重新加载页面">↻</button>
       <span class="spacer"></span>
+      <button class="chip" id="hintBtn">提示·开</button>
       <button class="chip" id="helpBtn">说明</button>
     </div>
     <div class="hrow chips">
@@ -266,7 +268,7 @@
       <div id="qbar">
         <button class="qb" data-q="low">流畅</button>
         <button class="qb on" data-q="mid">均衡</button>
-        <button class="qb" data-q="high">清晰</button>
+        <button class="qb" data-q="high">高清</button>
         <span class="spacer"></span>
         <div class="mon" id="monSeg"></div>
         <button class="qb" id="rotBtn">横屏</button>
@@ -338,7 +340,8 @@
     <h4>看屏幕 / 组合键 / 文字</h4>
     <ul>
       <li><b>看屏幕</b>：手机上显示电脑画面，点画面哪里就等于点电脑哪里，适合点菜单里的小按钮；再点一次退出</li>
-      <li><b>看屏幕的画质档</b>：左上角三档「流畅 / 均衡 / 清晰」，卡就点流畅（刷新快、字略糊），要点小字就点清晰（刷新慢）</li>
+      <li><b>触控板中间的提示</b>：右上角「提示·开 / 提示·关」一键收起或放出，收起后整块区域都干净</li>
+      <li><b>看屏幕的画质档</b>：左上角三档「流畅 / 均衡 / 高清」，卡就点流畅（刷新快、字略糊）；<b>高清是 1920 宽（1080P 等比）</b>，点「横屏」会自动切到高清</li>
       <li><b>看屏幕的「横屏」</b>：左上角最右边。点一下画面自己转 90 度铺满，<b>手机横着拿</b>就是正的大画面，不用开系统的自动旋转；再点「竖屏」回来</li>
       <li><b>看屏幕的「全屏」</b>：把浏览器地址栏也藏掉，画面更大。可以先用「横屏」再点「全屏」；双击画面也能切全屏</li>
       <li><b>多显示器</b>：左上角出现「屏1 / 屏2」时说明接了多块屏，选哪块就抓哪块、点哪块，切换后点位置跟着走，不会点到另一块屏上</li>
@@ -415,6 +418,20 @@
 <script>
 const pad    = document.getElementById('pad');
 const hint   = document.getElementById('hint');
+/* 触控板中间那块操作提示，嫌挡视线可以关掉，状态记在本机 */
+const hintBtn = document.getElementById('hintBtn');
+let hintOn = localStorage.getItem('hinton') !== '0';
+function paintHint(){
+  document.body.classList.toggle('nohint', !hintOn);
+  hintBtn.textContent = hintOn ? '提示·开' : '提示·关';
+  hintBtn.classList.toggle('on', hintOn);
+}
+hintBtn.addEventListener('click', () => {
+  hintOn = !hintOn;
+  localStorage.setItem('hinton', hintOn ? '1' : '0');
+  paintHint();
+});
+paintHint();
 const screenBox = document.getElementById('screen');
 const loadTip = document.getElementById('load');
 const shotCv = document.getElementById('shotCv');
@@ -548,8 +565,8 @@ function setMode(m, silent){
 
 
 /* ---------- 看屏幕 ---------- */
-// 画质档：同时决定抓图宽度/JPEG 质量和刷新间隔。网络差就「流畅」，要点小按钮就「清晰」
-const QMAP = {low:{ms:320}, mid:{ms:480}, high:{ms:700}};
+// 画质档：同时决定抓图宽度/JPEG 质量和刷新间隔。网络差就「流畅」，要点小按钮/横屏就「高清」
+const QMAP = {low:{ms:240}, mid:{ms:300}, high:{ms:380}};
 let qLevel = localStorage.getItem('shotq') || 'mid';
 if (!QMAP[qLevel]) qLevel = 'mid';
 let monIdx = parseInt(localStorage.getItem('shotm') || '0', 10) || 0;
@@ -736,6 +753,12 @@ const rotBtn = document.getElementById('rotBtn');
 function setRot(on){
   rotated = on;
   document.body.classList.toggle('rot', on);
+  // 横屏就是为了看清，画质还停在流畅/均衡就顺手提上去（记进 localStorage，之后还是这个档）
+  if (on && qLevel !== 'high') {
+    qLevel = 'high';
+    localStorage.setItem('shotq', qLevel);
+    paintQ();
+  }
   const bar = document.getElementById('qbar');
   const scr = document.getElementById('screen');
   if (on) {

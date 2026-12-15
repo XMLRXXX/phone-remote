@@ -346,12 +346,13 @@ func main() {
 		if !guard(w, r) {
 			return
 		}
-		maxW, quality := 1280, 65
+		// 三档按「宽度 + JPEG 质量」定：高清档对齐 1080P（1920 宽，等比）
+		maxW, quality := 1440, 68
 		switch r.URL.Query().Get("q") {
 		case "low":
-			maxW, quality = 900, 45
+			maxW, quality = 960, 50
 		case "high":
-			maxW, quality = 1600, 82
+			maxW, quality = 1920, 85
 		}
 		mi, _ := strconv.Atoi(r.URL.Query().Get("m"))
 		b, err := grabMonitor(mi, maxW, quality)
@@ -363,6 +364,44 @@ func main() {
 		w.Header().Set("Content-Type", "image/jpeg")
 		w.Header().Set("Cache-Control", "no-store, max-age=0")
 		w.Write(b)
+	})
+	// 本机自测：量各档单帧耗时，只有 127.0.0.1 能调
+	mux.HandleFunc("/bench", func(w http.ResponseWriter, r *http.Request) {
+		if ip := remoteIP(r); ip != "127.0.0.1" && ip != "::1" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		cases := []struct {
+			name          string
+			maxW, quality int
+		}{{"low", 960, 50}, {"mid", 1440, 68}, {"high", 1920, 85}, {"uhd", 2560, 88}}
+		var b strings.Builder
+		for _, c := range cases {
+			var best, worst, total int64
+			var size int
+			const n = 6
+			for i := 0; i < n; i++ {
+				t0 := time.Now()
+				img, err := grabMonitor(0, c.maxW, c.quality)
+				d := time.Since(t0).Milliseconds()
+				if err != nil {
+					fmt.Fprintf(&b, "%s error %v\n", c.name, err)
+					break
+				}
+				if i == 0 || d < best {
+					best = d
+				}
+				if d > worst {
+					worst = d
+				}
+				total += d
+				size = len(img)
+			}
+			fmt.Fprintf(&b, "%-5s %4dpx q%-3d  avg %3dms  min %3dms  max %3dms  %6dKB\n",
+				c.name, c.maxW, c.quality, total/n, best, worst, size/1024)
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		io.WriteString(w, b.String())
 	})
 	// 显示器清单：页面据此决定要不要显示「屏 1 / 屏 2」
 	mux.HandleFunc("/monitors", func(w http.ResponseWriter, r *http.Request) {
