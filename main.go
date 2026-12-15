@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -269,6 +270,8 @@ func main() {
 	}()
 
 	page, _ := pageFS.ReadFile("page.html")
+	// 把 __VER__ 换成编译时注入的版本号，页面顶栏显示的版本永远跟电脑端一致
+	pageHTML := strings.ReplaceAll(string(page), "__VER__", version)
 
 	guard := func(w http.ResponseWriter, r *http.Request) bool {
 		if authorized(r) {
@@ -312,7 +315,7 @@ func main() {
 		markSeen(remoteIP(r))
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		w.Write(page)
+		io.WriteString(w, pageHTML)
 	})
 	mux.HandleFunc("/pair", func(w http.ResponseWriter, r *http.Request) {
 		k := r.URL.Query().Get("k")
