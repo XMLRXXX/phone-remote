@@ -26,7 +26,10 @@
   .spacer{flex:1;min-width:0}
   .chip{border:1px solid #222a36;background:#161b24;color:#9aa8bd;
         font-size:clamp(11px,3vw,12.5px);padding:clamp(5px,1.3vw,7px) clamp(7px,2vw,9px);
-        border-radius:8px;font-family:inherit;white-space:nowrap;flex:none}
+        border-radius:8px;font-family:inherit;white-space:nowrap;flex:none;
+        transition:transform .12s ease,background .18s,border-color .18s,color .18s}
+  /* 按下先缩一下，iOS 那种手感；打开的面板按钮常亮，一眼看得出现在在哪个面板里 */
+  .chip:active{transform:scale(.94)}
   .chip.on{background:#1d4ed8;border-color:#2563eb;color:#fff}
   .mode{display:flex;background:#161b24;border-radius:9px;padding:2px;border:1px solid #222a36;flex:none}
   .mode button{border:0;background:transparent;color:#9aa8bd;font-size:clamp(11px,3vw,12px);
@@ -143,39 +146,47 @@
   #help b{color:#dbe6f3;font-weight:600}
   #helpClose{width:100%;height:44px;margin-top:16px;border-radius:11px;border:1px solid #2b3a4f;
      background:#1e293b;color:#e8eef7;font-size:15px;font-family:inherit}
-  #typer{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));
-     display:none;gap:7px;padding:8px;border-radius:14px;background:#111823;
-     border:1px solid #253347;box-shadow:0 -10px 34px rgba(0,0,0,.55);z-index:20}
-  #typer.show{display:flex}
-  #typeInput{flex:1;min-width:0;height:44px;border-radius:10px;border:1px solid #253347;
-     background:#0b0e14;color:#e8eef7;font-size:16px;padding:0 12px;font-family:inherit;
-     user-select:text;-webkit-user-select:text;touch-action:auto}
-  #typeInput:focus{outline:none;border-color:#3b6ea8}
-  #typeSend{height:44px;padding:0 16px;border-radius:10px;border:0;background:#1d4ed8;color:#fff;
-     font-size:15px;font-family:inherit;flex:none}
-  #typeSend:active{background:#2563eb}
-  #clipper{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));
-     display:none;flex-direction:column;gap:7px;padding:9px;border-radius:14px;background:#111823;
-     border:1px solid #253347;box-shadow:0 -10px 34px rgba(0,0,0,.55);z-index:21}
-  #clipper.show{display:flex}
-  #clipText{width:100%;height:92px;resize:none;border-radius:10px;border:1px solid #253347;
-     background:#0b0e14;color:#e8eef7;font-size:14px;padding:9px 11px;font-family:inherit;
+  /* 底部浮层：上滑出现，带抓条和标题行。点遮罩、点 × 、再点一次顶部按钮都能关 */
+  #sheetMask{position:fixed;inset:0;background:rgba(3,6,11,.52);opacity:0;pointer-events:none;
+     transition:opacity .22s;z-index:19}
+  #sheetMask.show{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));
+     display:flex;flex-direction:column;gap:8px;padding:7px 10px 10px;border-radius:16px;
+     background:#111823;border:1px solid #253347;box-shadow:0 -12px 36px rgba(0,0,0,.6);
+     transform:translateY(calc(100% + 24px));opacity:0;pointer-events:none;
+     transition:transform .28s cubic-bezier(.32,.72,0,1),opacity .2s;z-index:21}
+  .sheet.show{transform:translateY(0);opacity:1;pointer-events:auto}
+  .sheet .grab{width:34px;height:4px;border-radius:2px;background:#2b3a4f;margin:0 auto}
+  .sheet .shead{display:flex;align-items:center;gap:8px;padding:0 2px}
+  .sheet .shead b{font-size:13px;color:#dbe4f0;font-weight:600;letter-spacing:.3px;flex:none}
+  .sheet .shead span{flex:1;font-size:11px;color:#7d8ea6;line-height:1.35}
+  .sheet .sclose{width:28px;height:28px;border-radius:14px;border:0;background:#1c2534;color:#9aa8bd;
+     font-size:17px;line-height:1;font-family:inherit;flex:none}
+  .sheet .sclose:active{background:#2a3750;color:#fff}
+
+  /* 文字面板：一个输入框，三个出口 */
+  #clipText{width:100%;height:84px;resize:none;border-radius:10px;border:1px solid #253347;
+     background:#0b0e14;color:#e8eef7;font-size:15px;padding:9px 11px;font-family:inherit;
      line-height:1.5;user-select:text;-webkit-user-select:text;touch-action:auto}
   #clipText:focus{outline:none;border-color:#3b6ea8}
-  #clipper .cbtns{display:flex;gap:7px}
-  #clipper .cbtns button{flex:1;height:42px;border-radius:10px;border:0;font-size:14px;font-family:inherit}
-  /* 组合键面板：复制/粘贴这类远程最常按的组合，省得每次去点菜单 */
-  #keys{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));
-     display:none;flex-direction:column;gap:7px;padding:9px;border-radius:14px;background:#111823;
-     border:1px solid #253347;box-shadow:0 -10px 34px rgba(0,0,0,.55);z-index:22}
-  #keys.show{display:flex}
-  #keys .ktip{font-size:11.5px;color:#8ea0b8;line-height:1.5}
+  #clipper .cbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  #clipper .cbtns button{height:44px;border-radius:10px;border:0;font-size:13px;font-family:inherit;
+     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0}
+  #clipper .cbtns button small{font-size:9.5px;font-weight:400;opacity:.75}
+  #clipType{background:#1d4ed8;color:#fff}
+  #clipType:active{background:#2563eb}
+  #clipSet{background:#1e293b;color:#cfd8e6;border:1px solid #2b3a4f}
+  #clipGet{background:#1e293b;color:#cfd8e6;border:1px solid #2b3a4f}
+
+  /* 组合键面板 */
+  #keys .ktip{font-size:11px;color:#7d8ea6;line-height:1.45}
   #keys .kgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
   #keys .kgrid button{height:48px;border-radius:10px;border:1px solid #253347;background:#151b25;
      color:#cfd8e6;font-family:inherit;font-size:13px;display:flex;flex-direction:column;
-     align-items:center;justify-content:center;gap:1px;min-width:0;padding:0 2px}
+     align-items:center;justify-content:center;gap:1px;min-width:0;padding:0 2px;
+     transition:background .1s,border-color .1s}
   #keys .kgrid button small{font-size:10px;color:#8ea0b8;font-weight:400}
-  #keys .kgrid button:active{background:#22304a;border-color:#3b6ea8;color:#fff}
+  #keys .kgrid button:active,#keys .kgrid button.hit{background:#1d4ed8;border-color:#3b6ea8;color:#fff}
   /* 看屏幕时的画质档 / 显示器切换，浮在画面左上角 */
   #qbar{position:absolute;left:8px;right:8px;top:8px;display:flex;gap:6px;z-index:2;align-items:center}
   #qbar .qb{height:42px;padding:0 12px;border-radius:10px;border:1px solid #253347;flex:none;
@@ -197,9 +208,8 @@
       <button class="chip" id="helpBtn">说明</button>
     </div>
     <div class="hrow chips">
-      <button class="chip" id="typeBtn">打字</button>
+      <button class="chip" id="clipBtn">文字</button>
       <button class="chip" id="holdBtn">按住</button>
-      <button class="chip" id="clipBtn">剪贴板</button>
       <button class="chip" id="keyBtn">组合键</button>
       <button class="chip" id="srcBtn">看屏幕</button>
     </div>
@@ -280,15 +290,14 @@
       <li><b>顶部「按住」开关</b>：需要一直按住左键（连续拖）时用它，再点一下「松开」</li>
     </ul>
 
-    <h4>看屏幕 / 组合键 / 打字 / 剪贴板</h4>
+    <h4>看屏幕 / 组合键 / 文字</h4>
     <ul>
       <li><b>看屏幕</b>：手机上显示电脑画面，点画面哪里就等于点电脑哪里，适合点菜单里的小按钮；再点一次退出</li>
       <li><b>看屏幕的画质档</b>：左上角三档「流畅 / 均衡 / 清晰」，卡就点流畅（刷新快、字略糊），要点小字就点清晰（刷新慢）</li>
       <li><b>多显示器</b>：左上角出现「屏1 / 屏2」时说明接了多块屏，选哪块就抓哪块、点哪块，切换后点位置跟着走，不会点到另一块屏上</li>
       <li><b>看屏幕时不锁屏</b>：只要这个页面在前台，手机会自己保持常亮（浏览器支持才行）</li>
       <li><b>组合键</b>：复制 / 粘贴 / 剪切 / 全选 / 撤销 / 切窗口 / 显示桌面 / 刷新，点一下发到电脑。目标窗口要先有焦点</li>
-      <li><b>打字</b>：用手机输入法打中文，直接落进电脑当前输入框，不用切电脑输入法</li>
-      <li><b>剪贴板</b>：「读电脑」把电脑剪贴板拉过来；「发到电脑」把手机里的字塞进电脑剪贴板，电脑上 Ctrl+V 就能用</li>
+      <li><b>文字</b>：一个输入框，三个出口——「直接打字」逐字打进电脑光标处（不碰剪贴板）；「发到剪贴板」把整段塞进电脑剪贴板，过去 Ctrl+V；「读电脑」把电脑剪贴板拉回手机</li>
     </ul>
 
     <h4>底部按键</h4>
@@ -320,16 +329,28 @@
   </div>
 </div>
 
-<div id="clipper">
-  <textarea id="clipText" placeholder="在这里粘贴/输入，点「发到电脑」就进电脑剪贴板；点「读电脑」把电脑剪贴板拉过来"></textarea>
+<div id="sheetMask"></div>
+
+<div class="sheet" id="clipper">
+  <div class="grab"></div>
+  <div class="shead">
+    <b>文字</b><span>三种送法，按需要选</span>
+    <button class="sclose" data-close aria-label="关闭">×</button>
+  </div>
+  <textarea id="clipText" placeholder="在这打字或粘贴，选下面的出口"></textarea>
   <div class="cbtns">
-    <button id="clipGet">读电脑</button>
-    <button id="clipSend">发到电脑</button>
+    <button id="clipType">直接打字<small>落在光标处</small></button>
+    <button id="clipSet">发到剪贴板<small>电脑 Ctrl+V</small></button>
+    <button id="clipGet">读电脑<small>把字拉过来</small></button>
   </div>
 </div>
 
-<div id="keys">
-  <div class="ktip">点一下发到电脑。目标窗口要先有焦点，否则组合键会落到别的窗口上。</div>
+<div class="sheet" id="keys">
+  <div class="grab"></div>
+  <div class="shead">
+    <b>组合键</b><span>点一下发到电脑</span>
+    <button class="sclose" data-close aria-label="关闭">×</button>
+  </div>
   <div class="kgrid">
     <button data-combo="ctrl+c">复制<small>Ctrl C</small></button>
     <button data-combo="ctrl+v">粘贴<small>Ctrl V</small></button>
@@ -340,11 +361,7 @@
     <button data-combo="win+d">桌面<small>Win D</small></button>
     <button data-combo="f5">刷新<small>F5</small></button>
   </div>
-</div>
-
-<div id="typer">
-  <input id="typeInput" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="打字，发到电脑上">
-  <button id="typeSend">发送</button>
+  <div class="ktip">目标窗口要先有焦点，否则组合键会落到别的窗口上。</div>
 </div>
 
 <script>
@@ -481,25 +498,6 @@ function setMode(m, silent){
   }
 }
 
-/* ---------- 打字 ---------- */
-const typer = document.getElementById('typer');
-const typeInput = document.getElementById('typeInput');
-document.getElementById('typeBtn').addEventListener('click', () => {
-  typer.classList.toggle('show');
-  if (typer.classList.contains('show')) setTimeout(() => typeInput.focus(), 60);
-});
-function sendText(){
-  const v = typeInput.value;
-  if (!v) { typeInput.focus(); return; }
-  send({t:'text', k:v});
-  typeInput.value = '';
-  buzz(12);
-  typeInput.focus();
-}
-document.getElementById('typeSend').addEventListener('click', e => { e.preventDefault(); sendText(); });
-typeInput.addEventListener('keydown', e => {
-  if (e.key === 'Enter') { e.preventDefault(); sendText(); }
-});
 
 /* ---------- 看屏幕 ---------- */
 // 画质档：同时决定抓图宽度/JPEG 质量和刷新间隔。网络差就「流畅」，要点小按钮就「清晰」
@@ -758,21 +756,49 @@ if (mode === 'pointer' && !localStorage.getItem('tipPointer')){
 
 /* ---------- 说明面板 ---------- */
 const helpBox = document.getElementById('help');
-document.getElementById('helpBtn').addEventListener('click', () => {
+const helpBtn = document.getElementById('helpBtn');
+helpBtn.addEventListener('click', () => {
   helpBox.classList.add('show');
   helpBox.scrollTop = 0;
+  helpBtn.classList.add('on');
 });
 document.getElementById('helpClose').addEventListener('click', () => {
   helpBox.classList.remove('show');
+  helpBtn.classList.remove('on');
 });
 
-/* ---------- 组合键面板 ---------- */
+/* ---------- 底部浮层：文字 / 组合键 ----------
+   同一时间只开一个。开着的那个，顶部按钮常亮，所以永远知道自己在哪个面板里、
+   也永远知道怎么退（再点一次按钮、点 × 、点面板外面）。 */
+const mask    = document.getElementById('sheetMask');
+const clipper = document.getElementById('clipper');
 const keysBox = document.getElementById('keys');
-document.getElementById('keyBtn').addEventListener('click', () => {
-  keysBox.classList.toggle('show');
-  if (keysBox.classList.contains('show')) clipper.classList.remove('show');
+const clipText = document.getElementById('clipText');
+const sheetOf = { clip:{box:clipper, btn:document.getElementById('clipBtn')},
+                  keys:{box:keysBox, btn:document.getElementById('keyBtn')} };
+let openedSheet = null;
+
+function openSheet(name){
+  const next = (openedSheet === name) ? null : name;
+  Object.keys(sheetOf).forEach(k => {
+    const on = (k === next);
+    sheetOf[k].box.classList.toggle('show', on);
+    sheetOf[k].btn.classList.toggle('on', on);
+  });
+  mask.classList.toggle('show', !!next);
+  openedSheet = next;
+  if (next === 'clip') setTimeout(() => clipText.focus(), 120);
   buzz(8);
-});
+}
+function closeSheet(){ if (openedSheet) openSheet(openedSheet); }
+
+document.getElementById('clipBtn').addEventListener('click', () => openSheet('clip'));
+document.getElementById('keyBtn').addEventListener('click', () => openSheet('keys'));
+mask.addEventListener('click', closeSheet);
+document.querySelectorAll('.sheet .sclose').forEach(b => b.addEventListener('click', closeSheet));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+/* ---------- 组合键：点一下打一下，按下去立刻亮 ---------- */
 let lastCombo = 0;
 document.querySelectorAll('#keys [data-combo]').forEach(b => {
   const fire = e => {
@@ -780,6 +806,8 @@ document.querySelectorAll('#keys [data-combo]').forEach(b => {
     const now = Date.now();
     if (now - lastCombo < 150) return;      // 防止 touchstart 后面又补一个 click，重复发两次
     lastCombo = now;
+    b.classList.add('hit');
+    setTimeout(() => b.classList.remove('hit'), 150);
     send({t:'key', k:b.dataset.combo});
     buzz(12);
   };
@@ -787,19 +815,21 @@ document.querySelectorAll('#keys [data-combo]').forEach(b => {
   b.addEventListener('click', e => { if (Date.now() - lastCombo > 400) fire(e); });
 });
 
-/* ---------- 剪贴板 ---------- */
-const clipper = document.getElementById('clipper');
-const clipText = document.getElementById('clipText');
-document.getElementById('clipBtn').addEventListener('click', () => {
-  clipper.classList.toggle('show');
-  if (clipper.classList.contains('show')) keysBox.classList.remove('show');
-  if (clipper.classList.contains('show')) setTimeout(() => clipText.focus(), 60);
+/* ---------- 文字：一个输入框，三个出口 ---------- */
+document.getElementById('clipType').addEventListener('click', () => {
+  const v = clipText.value;
+  if (!v) { clipText.focus(); return; }
+  send({t:'text', k:v});
+  buzz(16);
+  showTip('已直接打到电脑光标处', 1800);
+  closeSheet();
 });
-document.getElementById('clipSend').addEventListener('click', () => {
+document.getElementById('clipSet').addEventListener('click', () => {
   const v = clipText.value;
   if (!v) { clipText.focus(); return; }
   send({t:'clipset', k:v});
-  buzz(14);
+  buzz(16);
+  showTip('已进电脑剪贴板，过去 Ctrl+V 就行', 1800);
 });
 document.getElementById('clipGet').addEventListener('click', async () => {
   try {
