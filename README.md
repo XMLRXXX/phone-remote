@@ -26,9 +26,10 @@ Windows 单文件 exe，8.9MB。手机不装 App，扫个码就能用。
 - **历史实现**：1.7.0 及更早的 WebView2 旧实现已移到 XMLRXXX 存档库，不在本仓库；1.8.0 起电脑端为纯原生 Win32 自绘。
 - **第三方组件**：`github.com/skip2/go-qrcode`（MIT，纯 Go 生成二维码位图）；其余为 Go 标准库与 Windows 系统 API。
 
-| 电脑端 | 手机端 |
-| :---: | :---: |
-| <img src="docs/screenshot-desktop.png" width="560" alt="电脑端窗口：二维码、地址、配对码、运行记录"> | <img src="docs/screenshot.png" width="230" alt="手机端界面"> |
+<p align="center">
+  <img src="docs/screenshot-desktop.png" width="560" alt="电脑端窗口">
+  <img src="docs/screenshot.png" width="230" alt="手机端界面">
+</p>
 
 ## 能干什么
 
@@ -47,9 +48,10 @@ Windows 单文件 exe，8.9MB。手机不装 App，扫个码就能用。
 - **说明**：右上角「说明」，手机上随时翻全部操作，不用回来查文档
 - 灵敏度六档，记在本地；指针模式下整块区域变触控板
 
-| 看屏幕：画质三档、多屏切换 | 指针模式：触控板与快捷键 |
-| :---: | :---: |
-| <img src="docs/screenshot-view.png" width="240" alt="看屏幕：画质三档、多屏切换"> | <img src="docs/screenshot-keys.png" width="240" alt="指针模式：触控板与快捷键"> |
+<p align="center">
+  <img src="docs/screenshot-view.png" width="240" alt="看屏幕界面">
+  <img src="docs/screenshot-keys.png" width="240" alt="指针模式界面">
+</p>
 
 ## 安装
 
