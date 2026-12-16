@@ -364,6 +364,8 @@
     <ul>
       <li>6 位配对码，输一次记 7 天；换了 Wi-Fi 要重新输</li>
       <li>手机必须和电脑同一个 Wi-Fi，访客网络不行</li>
+      <li><b>电脑换网不用重启</b>：地址和二维码会自动更新；手机连到同一个新 Wi-Fi 后扫新二维码即可</li>
+      <li><b>隔墙、放被子里、离太远</b>：Wi-Fi 信号会被墙和被褥吸收衰减，软件无法突破物理限制；尽量让电脑插网线、手机靠近路由器，或让电脑连手机热点</li>
       <li>微信 / QQ 里操作会被要求「确保安全重新登录」，这是它们自己的风控，工具绕不过去</li>
     </ul>
 
@@ -372,7 +374,8 @@
       <li>手机浏览器打开 <b>http://地址:端口/ping</b>，显示 ok 说明网络通，问题在配对码或页面缓存</li>
       <li>一直转圈 = 防火墙拦了，右键「以管理员身份运行」重开</li>
       <li>版本号对不上 = 手机还加载着旧页面：点顶栏右边的 <b>↻</b>、<b>在顶栏这一行往下拉</b>、或点下面「重新加载页面」</li>
-      <li><b>顶部绿点变红</b> = 跟电脑断了（电脑休眠、程序关了、Wi-Fi 断了），页面每 3 秒自动重连，连上会自己变绿</li>
+      <li><b>顶部绿点变红</b> = 跟电脑断了（电脑休眠、程序关了、Wi-Fi 断了），页面会自动重连，连上会自己变绿</li>
+      <li>看屏幕遇到弱网会自动切到<b>流畅画质</b>并重试，网络恢复后自己回到原画质</li>
     </ul>
 
     <button id="helpReload" class="ghost">重新加载页面</button>
@@ -467,9 +470,41 @@ sensBtn.addEventListener('click', () => {
 });
 
 const STEP = 34, HSTEP = 52;
+/* 触控/按键指令走单队列：一次只发一个请求，连续移动/滚轮合并，
+   避免弱网时并发请求把浏览器连接池占满；断网时清空旧指令，恢复后不补发。 */
+const cmdQ = [];
+let cmdBusy = false;
 function send(o){
-  fetch('/api', {method:'POST', body: JSON.stringify(o),
-                 headers:{'Content-Type':'application/json'}}).catch(()=>{});
+  if (netDown) return;
+  const last = cmdQ[cmdQ.length - 1];
+  if (o.t === 'move' && last && last.t === 'move'){
+    last.dx = Math.max(-400, Math.min(400, last.dx + o.dx));
+    last.dy = Math.max(-400, Math.min(400, last.dy + o.dy));
+    return;
+  }
+  if (o.t === 'wheel' && last && last.t === 'wheel'){
+    last.d = Math.max(-600, Math.min(600, last.d + o.d));
+    return;
+  }
+  if (cmdQ.length >= 24) cmdQ.shift();
+  cmdQ.push(o);
+  pumpCmd();
+}
+async function pumpCmd(){
+  if (cmdBusy || !cmdQ.length) return;
+  cmdBusy = true;
+  const o = cmdQ.shift();
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), 1800);
+  try{
+    await fetch('/api', {method:'POST', body: JSON.stringify(o),
+      headers:{'Content-Type':'application/json'}, cache:'no-store', signal: ctl.signal});
+  }catch(e){
+  }finally{
+    clearTimeout(to);
+    cmdBusy = false;
+    if (cmdQ.length && !netDown) pumpCmd();
+  }
 }
 function buzz(ms){ if (navigator.vibrate) navigator.vibrate(ms || 6); }
 
@@ -479,9 +514,11 @@ const dotEl     = document.getElementById('dot');
 const connText  = document.getElementById('connText');
 const netbar    = document.getElementById('netbar');
 let netFails = 0, netDown = false, verWarned = false;
+let beatBusy = false, beatTimer = null;
 
 function paintNet(down){
   if (down === netDown) return;
+  const wasDown = netDown;
   netDown = down;
   dotEl.style.background = down ? '#ef4444' : '#22c55e';
   dotEl.style.boxShadow  = down ? '0 0 8px #ef4444' : '0 0 8px #22c55e';
@@ -490,10 +527,16 @@ function paintNet(down){
     netbar.textContent = '连接断了，正在重连…';
     netbar.classList.remove('ok');
     netbar.classList.add('show');
+    cmdQ.length = 0;                    // 断网时旧指令直接丢，恢复后不补发
   } else {
     netbar.textContent = '已重新连上';
     netbar.classList.add('ok', 'show');
     setTimeout(() => netbar.classList.remove('show'), 1200);
+    if (wasDown && viewing && !paused){
+      fails = 0; goodPulls = 0;
+      if (pullTimer){ clearTimeout(pullTimer); pullTimer = null; }
+      if (!busy) loop();                // 恢复后立刻要一帧，不等下一个定时器
+    }
   }
 }
 
@@ -509,7 +552,11 @@ async function pingOnce(){
 }
 
 async function beat(){
+  clearTimeout(beatTimer);
+  if (beatBusy) return;
+  beatBusy = true;
   const pong = await pingOnce();
+  beatBusy = false;
   if (pong === null){
     netFails++;
     if (netFails >= 2) paintNet(true);       // 一次丢包不算断，两次才变红
@@ -522,10 +569,14 @@ async function beat(){
       showTip('电脑端已经是 v' + srv + '，点顶部版本号刷新', 5000);
     }
   }
-  setTimeout(beat, 3000);
+  beatTimer = setTimeout(beat, netDown ? 2000 : 3000);  // 断着的时候快一点重试
 }
 beat();
 window.addEventListener('offline', () => paintNet(true));   // 手机自己断网，立刻变红
+window.addEventListener('online', () => {                   // 手机网络恢复，立刻重连
+  clearTimeout(beatTimer);
+  beat();
+});
 
 const segBtns = {pointer: document.getElementById('mPointer'),
                  gesture: document.getElementById('mGesture'),
@@ -580,6 +631,7 @@ paintQ();
 qBtns.forEach(b => b.addEventListener('click', () => {
   qLevel = b.dataset.q;
   localStorage.setItem('shotq', qLevel);
+  autoLow = false; goodPulls = 0; fails = 0;
   paintQ(); buzz(8);
   if (viewing && !busy) pull();
 }));
@@ -654,8 +706,10 @@ srcBtn.addEventListener('click', () => {
   hint.style.opacity = viewing ? 0 : 1;
   if (viewing) {
     paused = false;
+    fails = 0; goodPulls = 0; autoLow = false;
     const _t = document.getElementById('tip');
     if (_t) _t.classList.remove('show');
+    loadMsg('连接画面…');
     loadMons();
     keepAwake(true);
     loop();
@@ -666,7 +720,15 @@ srcBtn.addEventListener('click', () => {
   }
 });
 
-let busy = false, fails = 0;
+let busy = false, fails = 0, goodPulls = 0, autoLow = false, loadMsgTimer = null;
+let pullTimer = null;
+
+function loadMsg(text, ms){
+  loadTip.textContent = text;
+  loadTip.style.display = 'block';
+  clearTimeout(loadMsgTimer);
+  if (ms) loadMsgTimer = setTimeout(() => { loadTip.style.display = 'none'; }, ms);
+}
 
 // createImageBitmap 优先，老 Safari 退回 Image + objectURL
 async function decode(blob){
@@ -689,27 +751,53 @@ async function decode(blob){
 async function pull(){
   if (!viewing || paused || busy || document.hidden) return;
   busy = true;
+  const q = autoLow ? 'low' : qLevel;
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), q === 'high' ? 3500 : 2500);   // 断流时别让 fetch 永远挂着
   try{
-    const r = await fetch('/shot?q=' + qLevel + '&m=' + monIdx + '&t=' + Date.now(), {cache:'no-store'});
-    if (!r.ok) throw new Error('bad');
+    const r = await fetch('/shot?q=' + q + '&m=' + monIdx + '&t=' + Date.now(), {cache:'no-store', signal: ctl.signal});
+    if (r.status === 401) { loadMsg('配对已失效，重新扫码后再看画面'); throw new Error('need-pair'); }
+    if (!r.ok) throw new Error('http ' + r.status);
     const d = await decode(await r.blob());
     if (shotCv.width !== d.w || shotCv.height !== d.h) { shotCv.width = d.w; shotCv.height = d.h; }
     shotCtx.drawImage(d.src, 0, 0);   // 同一块画布覆盖，不淡入不出黑，画面不闪
     d.done();
+    clearTimeout(loadMsgTimer);
     loadTip.style.display = 'none';
-    fails = 0;
+    fails = 0; goodPulls++;
+    if (autoLow && goodPulls >= 12 && qLevel !== 'low'){
+      autoLow = false; goodPulls = 0;
+      loadMsg('网络已恢复，回到' + (qLevel === 'high' ? '高清' : '均衡') + '画质', 1800);
+    }
   }catch(e){
-    fails++;
-    if (fails === 2) loadTip.textContent = '抓不到屏幕（这个功能只在 Windows 版有效）';
+    fails++; goodPulls = 0;
+    if (e && e.message === 'need-pair'){
+      // 配对失效的提示已经显示，别被后面的弱网提示覆盖
+    } else if (autoLow){
+      if (netDown) loadMsg('网络断开，恢复后会自动继续');
+      else loadMsg('网络较弱，保持流畅画质重试中…', 1800);
+    } else if (fails >= 2 && qLevel !== 'low'){
+      autoLow = true; goodPulls = 0;
+      loadMsg('网络较弱，已临时切到流畅画质', 2200);
+    } else if (fails >= 2){
+      if (netDown) loadMsg('网络断开，恢复后会自动继续');
+      else loadMsg('画面卡住了，正在自动重试…', 1800);
+    }
+  }finally{
+    clearTimeout(to);
+    busy = false;
   }
-  busy = false;
 }
-// 按当前画质档的间隔循环拉流；退出看屏幕就停
-let pullTimer = null;
+// 按当前画质档的间隔循环拉流；退出看屏幕就停。失败时逐步放慢，避免弱网里一直打满连接。
 async function loop(){
   if (!viewing) return;
+  if (document.hidden){ pullTimer = setTimeout(loop, 1000); return; }
   await pull();
-  if (viewing) pullTimer = setTimeout(loop, QMAP[qLevel].ms);
+  if (!viewing) return;
+  let wait = QMAP[autoLow ? 'low' : qLevel].ms;
+  if (fails > 0) wait = Math.min(1600, Math.round(wait * Math.pow(1.8, Math.min(fails, 4))));
+  if (netDown) wait = Math.max(wait, 1000);
+  pullTimer = setTimeout(loop, wait);
 }
 
 /* ---------- 全屏：竖屏看画面太窄，全屏顺手把手机锁成横屏 ---------- */

@@ -13,7 +13,9 @@ import (
 var (
 	phonePort int
 	fwOK      bool
-	lanIP     string
+
+	netMu sync.RWMutex
+	lanIP string // 由 currentLanIP / setLanIP 读写，换网监听会动态更新
 
 	lastSeen   atomic.Int64
 	lastClient atomic.Value // string
@@ -78,17 +80,35 @@ func clientState() (bool, string, string) {
 	return true, ip, humanAgo(ago)
 }
 
+func currentLanIP() string {
+	netMu.RLock()
+	defer netMu.RUnlock()
+	return lanIP
+}
+
+// setLanIP 更新当前展示的局域网 IP，返回旧值。
+// 服务监听 0.0.0.0，换网时不需要重开；更新这里就能让地址、二维码和托盘提示一起变。
+func setLanIP(ip string) (old string) {
+	netMu.Lock()
+	old = lanIP
+	lanIP = ip
+	netMu.Unlock()
+	return old
+}
+
 func phoneURL() string {
-	if lanIP == "" {
+	ip := currentLanIP()
+	if ip == "" {
 		return fmt.Sprintf("http://127.0.0.1:%d", phonePort)
 	}
-	return fmt.Sprintf("http://%s:%d", lanIP, phonePort)
+	return fmt.Sprintf("http://%s:%d", ip, phonePort)
 }
 
 func otherIPs() []string {
+	cur := currentLanIP()
 	var out []string
 	for _, a := range allIPs() {
-		if a != lanIP {
+		if a != cur {
 			out = append(out, a)
 		}
 	}

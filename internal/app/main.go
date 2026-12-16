@@ -140,6 +140,35 @@ func allIPs() []string {
 	return out
 }
 
+// watchNetwork 监听电脑换网：服务监听 0.0.0.0，换网后不用重启，
+// 只要把展示用的局域网 IP 换掉，地址、二维码、备用地址和托盘提示就会一起刷新。
+func watchNetwork() {
+	last := currentLanIP()
+	cand := last
+	for range time.Tick(time.Second) {
+		ip := primaryIP()
+		if ip == last {
+			cand = ip
+			continue
+		}
+		if ip != cand {
+			cand = ip
+			continue // 连续两次一致再切换，躲开网卡切换瞬间的来回跳
+		}
+		old := setLanIP(ip)
+		last = ip
+		switch {
+		case ip == "":
+			addLog("网络已断开，正在等待重新联网…")
+		case old == "":
+			addLog("网络已连接，手机地址 %s（不用重启）", phoneURL())
+		default:
+			addLog("网络已切换，地址已自动更新为 %s（不用重启）", phoneURL())
+		}
+		refreshTrayTip()
+	}
+}
+
 // 每次启动生成一个配对码，6 位数字，好念好打
 func newToken() string {
 	b := make([]byte, 6)
@@ -342,6 +371,7 @@ func Run(v string) {
 			markSeen(remoteIP(r))
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
 		io.WriteString(w, "ok "+version)
 	})
 	// 看屏幕：实时抓屏，返回缩放后的 JPEG
@@ -367,6 +397,7 @@ func Run(v string) {
 		}
 		w.Header().Set("Content-Type", "image/jpeg")
 		w.Header().Set("Cache-Control", "no-store, max-age=0")
+		w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 		w.Write(b)
 	})
 	// 本机自测：量各档单帧耗时，只有 127.0.0.1 能调
@@ -465,7 +496,7 @@ func Run(v string) {
 	}
 
 	phonePort = p
-	lanIP = primaryIP()
+	setLanIP(primaryIP())
 	fwOK = tryAddFirewallRule(p)
 
 	addLog("服务已启动，监听 0.0.0.0:%d", p)
@@ -474,13 +505,14 @@ func Run(v string) {
 	} else {
 		addLog("防火墙没放行，手机可能连不上（右键以管理员身份运行）")
 	}
-	if lanIP == "" {
+	if currentLanIP() == "" {
 		addLog("没找到局域网 IP，确认电脑连着 Wi-Fi 或网线")
 	} else {
 		addLog("手机地址 %s", phoneURL())
 	}
 
 	go func() { _ = (&http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}).Serve(ln) }()
+	go watchNetwork()
 
 	startTray()
 	runUI()

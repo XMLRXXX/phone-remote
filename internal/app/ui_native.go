@@ -20,19 +20,19 @@ const (
 )
 
 type theme struct {
-	bg      uint32
-	surface uint32
+	bg       uint32
+	surface  uint32
 	surface2 uint32
-	line    uint32
-	text    uint32
-	muted   uint32
-	muted2  uint32
-	accent  uint32
-	accent2 uint32
-	ink     uint32
-	ok      uint32
-	warn    uint32
-	bad     uint32
+	line     uint32
+	text     uint32
+	muted    uint32
+	muted2   uint32
+	accent   uint32
+	accent2  uint32
+	ink      uint32
+	ok       uint32
+	warn     uint32
+	bad      uint32
 }
 
 var th = theme{
@@ -52,15 +52,15 @@ var th = theme{
 }
 
 type fontSet struct {
-	name    uintptr // 16 bold
-	sub     uintptr // 10.5
-	label   uintptr // 11
-	body    uintptr // 12.5
-	small   uintptr // 11.5
-	tiny    uintptr // 10.5
-	mono    uintptr // 13.5
-	monoSm  uintptr // 11
-	code    uintptr // 32 bold
+	name   uintptr // 16 bold
+	sub    uintptr // 10.5
+	label  uintptr // 11
+	body   uintptr // 12.5
+	small  uintptr // 11.5
+	tiny   uintptr // 10.5
+	mono   uintptr // 13.5
+	monoSm uintptr // 11
+	code   uintptr // 32 bold
 }
 
 type hit struct {
@@ -92,7 +92,7 @@ var (
 	wndProcRef uintptr
 )
 
-func (u *ui) s(v int32) int32 { return int32(float64(v) * u.scale + 0.5) }
+func (u *ui) s(v int32) int32 { return int32(float64(v)*u.scale + 0.5) }
 
 // r 把逻辑坐标的矩形换算成物理像素
 func (u *ui) r(x, y, w, h int32) rect {
@@ -353,7 +353,7 @@ func (u *ui) tick() {
 	}
 	conn, ip, ago := clientState()
 	lg := logsSnapshot()
-	key := fmt.Sprintf("%v|%s|%s|%s|%d|%v|%d|%s", conn, ip, ago, token(), phonePort, fwOK, len(lg), lanIP)
+	key := fmt.Sprintf("%v|%s|%s|%s|%d|%v|%d|%s", conn, ip, ago, token(), phonePort, fwOK, len(lg), currentLanIP())
 	if key != u.lastKey {
 		u.lastKey = key
 		u.invalidate()

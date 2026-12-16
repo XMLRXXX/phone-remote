@@ -10,21 +10,22 @@ import (
 )
 
 const (
-	nimAdd    = 0
-	nimDelete = 2
+	nimAdd     = 0
+	nimModify  = 1
+	nimDelete  = 2
 	nifMessage = 0x1
 	nifIcon    = 0x2
 	nifTip     = 0x4
 	nifInfo    = 0x10
 
-	trayMsg    = 0x8000 + 17 // WM_APP+17
+	trayMsg     = 0x8000 + 17 // WM_APP+17
 	wmLButtonUp = 0x0202
 	wmRButtonUp = 0x0205
 	wmCommand   = 0x0111
 	wmNull      = 0x0000
 
-	mfString     = 0x0000
-	mfSeparator  = 0x0800
+	mfString       = 0x0000
+	mfSeparator    = 0x0800
 	tpmRightButton = 0x0002
 	tpmBottomAlign = 0x0020
 
@@ -33,9 +34,9 @@ const (
 	cmdNewCode = 1003
 	cmdExit    = 1004
 
-	imageIcon    = 1
+	imageIcon     = 1
 	lrDefaultSize = 0x0040
-	idApp        = 32512
+	idApp         = 32512
 )
 
 type notifyIconData struct {
@@ -201,6 +202,10 @@ func trayTip() string {
 	return "PhoneRemote v" + v + " · " + phoneURL()
 }
 
+func refreshTrayTip() {
+	updateTrayIcon(nimModify)
+}
+
 func updateTrayIcon(action uintptr) {
 	if trayNID.HWnd == 0 {
 		return
@@ -291,7 +296,7 @@ func balloon(title, text string) {
 	n.SzInfo = [256]uint16{}
 	copy(n.SzInfoTitle[:], syscall.StringToUTF16(title))
 	copy(n.SzInfo[:], syscall.StringToUTF16(text))
-	n.DwInfoFlags = 1 // NIIF_INFO
+	n.DwInfoFlags = 1                                     // NIIF_INFO
 	pShellNotifyIcon.Call(1, uintptr(unsafe.Pointer(&n))) // NIM_MODIFY
 }
 
