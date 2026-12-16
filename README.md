@@ -13,6 +13,13 @@ Windows 单文件 exe，8.9MB。手机不装 App，扫个码就能用。
 
 > 同系列：[ChatClean 对话清洗](https://github.com/XMLRXXX/chat-clean) · [FrameGrab 视频抽帧](https://github.com/XMLRXXX/frame-grab)
 
+## 组成与引用
+
+- **自身实现**：原生 Win32 电脑端窗口、托盘与菜单、手机端内嵌网页（`internal/app/web/page.html`，编译时内嵌）、鼠标键盘模拟、屏幕抓取、配对码与防火墙规则。
+- **引用的同系列代码**：无。不引用 FrameGrab / FrameToolbox / ChatClean 的代码，同系列仅 README 互链。
+- **历史实现**：1.7.0 及更早的 WebView2 旧实现已移到 XMLRXXX 存档库，不在本仓库；1.8.0 起电脑端为纯原生 Win32 自绘。
+- **第三方组件**：`github.com/skip2/go-qrcode`（MIT，纯 Go 生成二维码位图）；其余为 Go 标准库与 Windows 系统 API。
+
 | 电脑端 | 手机端 |
 | :---: | :---: |
 | <img src="docs/screenshot-desktop.png" width="560" alt="电脑端窗口：二维码、地址、配对码、运行记录"> | <img src="docs/screenshot.png" width="230" alt="手机端界面"> |
@@ -236,7 +243,7 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
 `rsrc_windows_amd64.syso` 必须和 `main.go` 同目录（也就是 `cmd/phoneremote/`）——Go 只会自动链接
 包目录下的 `.syso`，放到仓库根目录不会生效，exe 会没有图标和版本信息。
 
-- 依赖只有 `github.com/skip2/go-qrcode`（二维码，纯 Go 生成位图）和 `golang.org/x/sys`。
+- 依赖只有 `github.com/skip2/go-qrcode`（二维码，纯 Go 生成位图），其余用 Go 标准库和 Windows 系统调用。
 - `-H=windowsgui` 必须加，不然会多一个控制台黑窗；`-manifest build/app.manifest` 也必须加，
   里面声明了 per-monitor DPI，不加的话 125%/150% 缩放下窗口只有一半宽、右边全裁掉。
 - `build/icon.ico` 的图标组 ID 是 **1**（窗口类 `LoadImage` 和托盘取图标都按 1 取），换图标别改 ID。
