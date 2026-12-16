@@ -1,17 +1,22 @@
-# PhoneRemote 手机遥控
+<div align="center">
+  <img src="build/icon.png" width="112" alt="PhoneRemote 图标">
+  <h1>PhoneRemote 手机遥控</h1>
+  <p>躺床上刷抖音用的：手机当电脑的键盘鼠标，不用起身。手机不装 App，扫个码就能用。</p>
+  <p>
+    <a href="https://github.com/XMLRXXX/phone-remote/releases/latest"><img src="https://img.shields.io/github/v/release/XMLRXXX/phone-remote?label=release" alt="release"></a>
+    <a href="https://github.com/XMLRXXX/phone-remote/releases"><img src="https://img.shields.io/github/downloads/XMLRXXX/phone-remote/total?label=downloads" alt="downloads"></a>
+    <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6" alt="platform">
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/XMLRXXX/phone-remote?label=license" alt="license"></a>
+    <img src="https://img.shields.io/badge/Go-1.23-00ADD8?logo=go&logoColor=white" alt="Go 1.23">
+  </p>
+  <p><a href="https://github.com/XMLRXXX/phone-remote/releases/latest/download/PhoneRemote.exe"><b>下载最新版 PhoneRemote.exe</b></a></p>
+</div>
 
-躺床上刷抖音用的。手机当电脑的键盘鼠标，不用起身。
+> **TinyTools 系列**：[FrameToolbox 本地工具箱](https://github.com/XMLRXXX/frame-toolbox) · [FrameGrab 视频抽帧](https://github.com/XMLRXXX/frame-grab) · [ChatClean 对话清洗](https://github.com/XMLRXXX/chat-clean) · [PhoneRemote 手机遥控](https://github.com/XMLRXXX/phone-remote) · [旧版存档](https://github.com/XMLRXXX/XMLRXXX)
 
 Windows 单文件 exe，8.9MB。手机不装 App，扫个码就能用。
 
 电脑端是**原生 Win32 窗口**（Go 直接调 user32/gdi32 自绘，不带 WebView2、不依赖 Edge 运行时）：二维码、地址、配对码、连接状态、运行记录都在一屏里。右下角托盘常驻，右键有菜单。启动 80ms 左右，进程内存十几 MB，比 1.7.0 的 WebView2 版轻一截。
-
-[![release](https://img.shields.io/github/v/release/XMLRXXX/phone-remote?label=release)](https://github.com/XMLRXXX/phone-remote/releases/latest)
-[![downloads](https://img.shields.io/github/downloads/XMLRXXX/phone-remote/total?label=downloads)](https://github.com/XMLRXXX/phone-remote/releases)
-[![platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6)](https://github.com/XMLRXXX/phone-remote/releases/latest)
-[![license](https://img.shields.io/github/license/XMLRXXX/phone-remote?label=license)](LICENSE)
-
-> 同系列：[ChatClean 对话清洗](https://github.com/XMLRXXX/chat-clean) · [FrameGrab 视频抽帧](https://github.com/XMLRXXX/frame-grab)
 
 ## 组成与引用
 
@@ -303,6 +308,10 @@ docs/            截图、开发笔记、界面规范
 ## 更新日志
 
 每个版本改了什么见 [CHANGELOG.md](CHANGELOG.md)，历史版本与下载在 [Releases](https://github.com/XMLRXXX/phone-remote/releases)。
+
+## 参与贡献
+
+欢迎提 Issue 或 PR，提交前请看 [CONTRIBUTING.md](CONTRIBUTING.md)；遇到安全问题请按 [SECURITY.md](SECURITY.md) 私下反馈。
 
 ## License
 

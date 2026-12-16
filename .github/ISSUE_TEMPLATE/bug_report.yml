@@ -1,0 +1,47 @@
+name: 问题反馈 / Bug
+description: 软件报错、界面异常、处理结果不对
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提之前先看一眼 README 的常见问题和日志位置。请勿上传隐私文件，可以只贴相关日志行。
+  - type: input
+    id: version
+    attributes:
+      label: 软件版本
+      placeholder: 例如 0.6.1（窗口标题 / 右键 exe 属性 / --version）
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows 版本
+      placeholder: 例如 Windows 11 23H2 x64
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎么复现
+      description: 操作步骤，以及输入文件的大致类型、大小
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果 / 报错
+      description: 有日志的话贴相关几行即可
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 自查
+      options:
+        - label: 我看过 README 的常见问题和日志位置
+          required: true
