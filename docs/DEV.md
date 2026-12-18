@@ -68,3 +68,10 @@ docs/            截图、开发笔记、界面规范
 
 只做维护时才需要看：界面硬指标（触控 44px、对比度、状态不只靠颜色）、发版流程与版本号规则、SHA256SUMS 的用法，都整理在 [docs/dev-notes.md](docs/dev-notes.md)。
 
+## 组成与引用
+
+- **自身实现**：原生 Win32 电脑端窗口、托盘与菜单、手机端内嵌网页（`internal/app/web/page.html`，编译时内嵌）、鼠标键盘模拟、屏幕抓取、配对码与防火墙规则。
+- **引用的同系列代码**：无。不引用 FrameGrab / FrameToolbox / ChatClean 的代码，同系列仅 README 互链。
+- **历史实现**：1.7.0 及更早的 WebView2 旧实现已移到 XMLRXXX 存档库，不在本仓库；1.8.0 起电脑端为纯原生 Win32 自绘。
+- **第三方组件**：`github.com/skip2/go-qrcode`（MIT，纯 Go 生成二维码位图）；其余为 Go 标准库与 Windows 系统 API。
+

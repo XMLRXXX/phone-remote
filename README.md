@@ -13,18 +13,11 @@
   <p><a href="https://github.com/XMLRXXX/phone-remote/releases/latest/download/PhoneRemote.exe"><b>下载最新版 PhoneRemote.exe</b></a></p>
 </div>
 
-> **TinyTools 系列**：[MusicSorter 歌单整理](https://github.com/XMLRXXX/music-playlist-sorter) · [FrameToolbox 本地工具箱](https://github.com/XMLRXXX/frame-toolbox) · [FrameGrab 视频抽帧](https://github.com/XMLRXXX/frame-grab) · [ChatClean 对话清洗](https://github.com/XMLRXXX/chat-clean) · [PhoneRemote 手机遥控](https://github.com/XMLRXXX/phone-remote) · [旧版存档](https://github.com/XMLRXXX/XMLRXXX)
+> **TinyTools 系列**：[MusicSorter 歌单整理（桌面 / 安卓）](https://github.com/XMLRXXX/music-playlist-sorter) · [FrameToolbox 本地工具箱](https://github.com/XMLRXXX/frame-toolbox) · [FrameGrab 视频抽帧](https://github.com/XMLRXXX/frame-grab) · [ChatClean 对话清洗](https://github.com/XMLRXXX/chat-clean) · [PhoneRemote 手机遥控](https://github.com/XMLRXXX/phone-remote) · [旧版存档](https://github.com/XMLRXXX/XMLRXXX)
 
 Windows 单文件 exe，8.9MB。手机不装 App，扫个码就能用。
 
 电脑端是**原生 Win32 窗口**（Go 直接调 user32/gdi32 自绘，不带 WebView2、不依赖 Edge 运行时）：二维码、地址、配对码、连接状态、运行记录都在一屏里。右下角托盘常驻，右键有菜单。启动 80ms 左右，进程内存十几 MB，比 1.7.0 的 WebView2 版轻一截。
-
-## 组成与引用
-
-- **自身实现**：原生 Win32 电脑端窗口、托盘与菜单、手机端内嵌网页（`internal/app/web/page.html`，编译时内嵌）、鼠标键盘模拟、屏幕抓取、配对码与防火墙规则。
-- **引用的同系列代码**：无。不引用 FrameGrab / FrameToolbox / ChatClean 的代码，同系列仅 README 互链。
-- **历史实现**：1.7.0 及更早的 WebView2 旧实现已移到 XMLRXXX 存档库，不在本仓库；1.8.0 起电脑端为纯原生 Win32 自绘。
-- **第三方组件**：`github.com/skip2/go-qrcode`（MIT，纯 Go 生成二维码位图）；其余为 Go 标准库与 Windows 系统 API。
 
 <p align="center">
   <img src="docs/screenshot-desktop.png" width="560" alt="电脑端窗口">
@@ -241,7 +234,7 @@ Release 里有两个文件，功能完全一样，只是界面外壳不同：
 
 ## 开发与构建
 
-自己编译、项目结构与发版流程整理在 [docs/DEV.md](docs/DEV.md)；界面硬指标与发版细节也在 [docs/dev-notes.md](docs/dev-notes.md)。
+自己编译、项目结构、组成与引用与发版流程整理在 [docs/DEV.md](docs/DEV.md)；界面硬指标与发版细节也在 [docs/dev-notes.md](docs/dev-notes.md)。
 
 ## 几点说明
 
