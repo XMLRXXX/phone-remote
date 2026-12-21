@@ -1,3 +1,9 @@
+# 1.10.2
+
+## 隐藏截图入口
+- 新增 `--shot out.png`：不启动服务、不建窗口，直接把主界面离屏渲染为 PNG，供界面回归对比。
+- 支持 `PR_LOGICAL=宽x高`、`PR_SHOT_THEME=light|dark|system`、`PR_SHOT_IP`、`PR_SHOT_PORT`；截图使用固定演示配对码，前后截图可直接比较。
+
 # 1.10.1
 
 ## 窄窗口界面修复（最小 460×560）

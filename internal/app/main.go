@@ -272,6 +272,7 @@ func Run(v string) {
 	showVer := flag.Bool("version", false, "看版本")
 	flag.BoolVar(showVer, "v", false, "看版本")
 	port := flag.Int("port", 8000, "监听端口")
+	shot := flag.String("shot", "", "（调试）离屏渲染界面到 PNG 后退出")
 	flag.Parse()
 
 	if *showVer {
@@ -280,6 +281,10 @@ func Run(v string) {
 	}
 
 	runtime.LockOSThread()
+	if *shot != "" {
+		runShot(*shot)
+		return
+	}
 
 	if !singleInstance() {
 		if !activateExisting() {
