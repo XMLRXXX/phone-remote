@@ -135,16 +135,25 @@ func (u *ui) scaleW(g *gfx, font uintptr, s string) int32 {
 
 /* ---------------- 主卡：二维码 + 地址 + 配对码 ---------------- */
 
+// heroCompact 最小窗宽 460 附近启用窄窗排版
+func heroCompact(W int32) bool { return W < 560 }
+
+// heroQRSize 窄窗缩二维码，给右侧地址和步骤留足宽度
+func heroQRSize(W int32) int32 {
+	if heroCompact(W) {
+		return 144
+	}
+	return 176
+}
+
 func (u *ui) drawHero(g *gfx, W, mx int32) {
 	const cardY, cardH = int32(64), int32(218)
 	cardX := mx
 	cardW := W - mx*2
 	g.roundRect(u.r(cardX, cardY, cardW, cardH), u.s(18), th.surface, th.line)
 
-	qrSize := int32(176)
-	if W < 560 {
-		qrSize = 156
-	}
+	compact := heroCompact(W)
+	qrSize := heroQRSize(W)
 	qrX := cardX + 16
 	qrY := cardY + 16
 	// 二维码白块（始终白底黑码，保证可扫）
@@ -169,7 +178,11 @@ func (u *ui) drawHero(g *gfx, W, mx int32) {
 	addrFill, addrBorder := th.surface2, th.line
 	g.roundRect(u.r(right, addrY, rightW, 40), u.s(10), addrFill, addrBorder)
 	url := phoneURL()
-	g.text(url, u.r(right+12, addrY, rightW-48, 40), u.fonts.mono, th.text,
+	addrFont := u.fonts.mono
+	if compact {
+		addrFont = u.fonts.monoSm
+	}
+	g.text(url, u.r(right+12, addrY, rightW-48, 40), addrFont, th.text,
 		dtLeft|dtVCenter|dtSingleLine|dtEndEllipsis)
 
 	// 复制按钮 32×32
@@ -204,19 +217,27 @@ func (u *ui) drawHero(g *gfx, W, mx int32) {
 
 	u.drawCode(g, right, cardY+108)
 
-	// 两步说明
+	// 两步说明：窄窗用短句，且始终限制在右侧可用宽度内（不再写死 380）
 	stepFont := u.fonts.small
 	if rightW < 260 {
 		stepFont = u.fonts.tiny
 	}
-	u.drawStep(g, stepFont, right, cardY+148, "1", "手机连和电脑同一个 Wi-Fi，别连访客网络")
-	u.drawStep(g, stepFont, right, cardY+174, "2", "打开上面的地址，或用微信「扫一扫」扫码")
+	step1, step2 := "手机连和电脑同一个 Wi-Fi，别连访客网络", "打开上面的地址，或用微信「扫一扫」扫码"
+	if rightW < 320 {
+		step1 = "连同一个 Wi-Fi，别连访客网络"
+		step2 = "打开地址，或用微信扫一扫"
+	}
+	u.drawStep(g, stepFont, right, cardY+148, rightW, "1", step1)
+	u.drawStep(g, stepFont, right, cardY+174, rightW, "2", step2)
 }
 
-func (u *ui) drawStep(g *gfx, font uintptr, x, y int32, n, text string) {
+func (u *ui) drawStep(g *gfx, font uintptr, x, y, maxW int32, n, text string) {
 	g.circle(u.r(x, y+1, 18, 18), th.accentSoft, th.accentSoft)
 	g.text(n, u.r(x, y+1, 18, 18), u.fonts.tiny, th.accent, dtCenter|dtVCenter|dtSingleLine)
-	g.text(text, u.r(x+26, y-1, 380, 20), font, th.muted, dtLeft|dtVCenter|dtSingleLine|dtEndEllipsis)
+	if maxW < 27 {
+		maxW = 27
+	}
+	g.text(text, u.r(x+26, y-1, maxW-26, 20), font, th.muted, dtLeft|dtVCenter|dtSingleLine|dtEndEllipsis)
 }
 
 func (u *ui) drawCode(g *gfx, x, y int32) {
@@ -313,9 +334,13 @@ func (u *ui) drawStats(g *gfx, W, mx int32) {
 	}
 	bw := cardW / 3
 	if bw < 180 {
-		fwV = "未放行，需管理员"
+		// 最小窗口 460 宽时每格只有 142px，文字区 102px，提示要短到能完整放下
+		fwV = "需管理员放行"
 		if fwOK {
 			fwV = "已放行 " + fmt.Sprint(phonePort)
+		}
+		if conn {
+			phoneV = ip
 		}
 	}
 	for i := int32(1); i < 3; i++ {
