@@ -220,17 +220,13 @@ Windows 单文件 exe，8.9MB。手机不装 App，扫个码就能用。
 - **没有代码签名证书**。exe 没做数字签名，第一次运行 Windows 会弹「Windows 已保护你的电脑」，点「更多信息 → 仍要运行」。
   签名证书一年几千元，这笔钱不花，所以杀软偶尔误报也只能靠 `SHA256SUMS.txt` 自证文件没被改过。
 
-## 两个 exe
+## 旧版回退
 
-Release 里有两个文件，功能完全一样，只是界面外壳不同：
+最新 Release 只提供 `PhoneRemote.exe`（原生 Win32 自绘，1.8.0 起）一个文件，启动快、不依赖 Edge。
 
-| 文件 | 界面 | 体积 | 什么时候用 |
-| --- | --- | --- | --- |
-| `PhoneRemote.exe` | 原生 Win32 自绘（1.8.0 起） | 8.9MB | 默认用这个，启动快、不依赖 Edge |
-| `PhoneRemote-legacy.exe` | 内嵌 WebView2 网页 | 9.5MB | 新界面在你这台机器上出问题（花屏、字糊、点了没反应）时回退用 |
+如果新界面在你这台机器上出问题（花屏、字糊、点了没反应），可以到存档库 [tinytools-archive](https://github.com/XMLRXXX/tinytools-archive/releases/tag/archive-2026-12) 下载旧版合集 `oldpkgs.zip`，里面包含 `PhoneRemote-legacy.exe`（1.7.0，WebView2 旧界面）和过渡版本备份。
 
-两个版本读写同一份数据目录 `%LOCALAPPDATA%\TinyTools\PhoneRemote`，退出一个再开另一个就行，不用清配置。
-手机端页面是同一份，换 exe 不影响已经绑定的手机。
+旧版和最新版读写同一份数据目录 `%LOCALAPPDATA%\TinyTools\PhoneRemote`，退出一个再开另一个就行，不用清配置。手机端页面是同一份，换 exe 不影响已经绑定的手机。
 
 ## 开发与构建
 
