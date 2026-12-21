@@ -19,47 +19,16 @@ const (
 	timerPoll = 1
 )
 
-type theme struct {
-	bg       uint32
-	surface  uint32
-	surface2 uint32
-	line     uint32
-	text     uint32
-	muted    uint32
-	muted2   uint32
-	accent   uint32
-	accent2  uint32
-	ink      uint32
-	ok       uint32
-	warn     uint32
-	bad      uint32
-}
-
-var th = theme{
-	bg:       rgb(0x07, 0x0a, 0x10),
-	surface:  rgb(0x0f, 0x15, 0x1f),
-	surface2: rgb(0x12, 0x1a, 0x26),
-	line:     rgb(0x1d, 0x27, 0x36),
-	text:     rgb(0xe7, 0xee, 0xf8),
-	muted:    rgb(0x7d, 0x8c, 0xa2),
-	muted2:   rgb(0x9f, 0xb0, 0xc6),
-	accent:   rgb(0x22, 0xd3, 0xee),
-	accent2:  rgb(0x63, 0x66, 0xf1),
-	ink:      rgb(0x04, 0x22, 0x2a),
-	ok:       rgb(0x22, 0xc5, 0x5e),
-	warn:     rgb(0xf3, 0xc5, 0x6b),
-	bad:      rgb(0xf8, 0x71, 0x71),
-}
-
 type fontSet struct {
 	name   uintptr // 16 bold
-	sub    uintptr // 10.5
-	label  uintptr // 11
-	body   uintptr // 12.5
-	small  uintptr // 11.5
-	tiny   uintptr // 10.5
-	mono   uintptr // 13.5
-	monoSm uintptr // 11
+	h2     uintptr // 15 semibold
+	sub    uintptr // 12
+	label  uintptr // 12 semibold
+	body   uintptr // 14
+	small  uintptr // 13
+	tiny   uintptr // 12
+	mono   uintptr // 13
+	monoSm uintptr // 12
 	code   uintptr // 32 bold
 }
 
@@ -70,13 +39,17 @@ type hit struct {
 }
 
 type ui struct {
-	hwnd    uintptr
-	scale   float64
-	dpi     uint32
-	fonts   fontSet
-	hover   string
-	toast   string
-	toastAt time.Time
+	hwnd      uintptr
+	scale     float64
+	dpi       uint32
+	fonts     fontSet
+	hover     string
+	pressed   string
+	lastMouse point
+	tracking  bool
+	dark      bool
+	toast     string
+	toastAt   time.Time
 
 	hits []hit
 
@@ -107,13 +80,14 @@ func (u *ui) buildFonts() {
 		return createFont(u.s(px), weight, face)
 	}
 	u.fonts.name = mk(16, 700, "Microsoft YaHei UI")
-	u.fonts.sub = mk(11, 400, "Microsoft YaHei UI")
-	u.fonts.label = mk(11, 400, "Microsoft YaHei UI")
-	u.fonts.body = mk(13, 400, "Microsoft YaHei UI")
-	u.fonts.small = mk(12, 400, "Microsoft YaHei UI")
-	u.fonts.tiny = mk(11, 400, "Microsoft YaHei UI")
-	u.fonts.mono = mk(14, 400, "Consolas")
-	u.fonts.monoSm = mk(11, 400, "Consolas")
+	u.fonts.h2 = mk(15, 600, "Microsoft YaHei UI")
+	u.fonts.sub = mk(12, 400, "Microsoft YaHei UI")
+	u.fonts.label = mk(12, 600, "Microsoft YaHei UI")
+	u.fonts.body = mk(14, 400, "Microsoft YaHei UI")
+	u.fonts.small = mk(13, 400, "Microsoft YaHei UI")
+	u.fonts.tiny = mk(12, 400, "Microsoft YaHei UI")
+	u.fonts.mono = mk(13, 400, "Consolas")
+	u.fonts.monoSm = mk(12, 400, "Consolas")
 	u.fonts.code = mk(32, 700, "Consolas")
 }
 
@@ -122,6 +96,7 @@ func (u *ui) buildFonts() {
 func runUI() {
 	osTouchDpiAware()
 
+	appThemeMode = loadThemeMode()
 	u := &ui{scale: 1}
 	hInst, _, _ := pGetModuleHandleW.Call(0)
 
@@ -167,6 +142,7 @@ func runUI() {
 	u.hwnd = hwnd
 	theUI = u
 	mainWindow = hwnd
+	u.dark = applyTheme(hwnd)
 
 	u.dpi = dpiOf(hwnd)
 	u.scale = float64(u.dpi) / 96.0
@@ -265,10 +241,69 @@ func wndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 			u.tick()
 		}
 		return 0
+	case wmSettingChange, wmDwmColorChanged:
+		if u != nil && appThemeMode == modeSystem {
+			u.dark = applyTheme(hwnd)
+			u.invalidate()
+		}
+		return 0
+	case wmSetCursor:
+		if u != nil && u.hover != "" {
+			h := u.hitAt(int32(u.lastMouse.X), int32(u.lastMouse.Y))
+			if h.id != "" && h.hand {
+				pSetCursor.Call(mustCursor(idcHand))
+				return 1
+			}
+		}
+		r, _, _ := pDefWindowProcW.Call(hwnd, msg, wParam, lParam)
+		return r
+	case wmMouseMove:
+		if u != nil {
+			var pt point
+			pt.X, pt.Y = int32(lParam&0xFFFF), int32((lParam>>16)&0xFFFF)
+			pScreenToClient.Call(hwnd, uintptr(unsafe.Pointer(&pt)))
+			u.mouseMove(pt.X, pt.Y)
+		}
+		return 0
+	case wmMouseLeave:
+		if u != nil {
+			u.tracking = false
+			if u.hover != "" {
+				u.hover = ""
+				u.invalidate()
+			}
+		}
+		return 0
 	case wmLButtonDown:
 		if u != nil {
 			x, y := int32(lParam&0xFFFF), int32((lParam>>16)&0xFFFF)
-			u.click(x, y)
+			h := u.hitAt(x, y)
+			u.pressed = h.id
+			if h.id != "" {
+				pSetCapture.Call(hwnd)
+				u.invalidate()
+			}
+		}
+		return 0
+	case wmLButtonUp:
+		if u != nil {
+			x, y := int32(lParam&0xFFFF), int32((lParam>>16)&0xFFFF)
+			p := u.pressed
+			u.pressed = ""
+			pReleaseCapture.Call()
+			if p != "" {
+				h := u.hitAt(x, y)
+				if h.id == p {
+					u.click(x, y)
+				}
+				u.invalidate()
+			}
+		}
+		return 0
+	case wmCaptureChanged:
+		if u != nil && u.pressed != "" {
+			u.pressed = ""
+			u.invalidate()
 		}
 		return 0
 	case wmDpiChanged:
@@ -317,9 +352,34 @@ func (u *ui) toastNow(msg string) {
 	u.invalidate()
 }
 
+func (u *ui) mouseMove(x, y int32) {
+	u.lastMouse = point{X: x, Y: y}
+	if !u.tracking {
+		u.tracking = true
+		tme := trackMouseEvent{CbSize: uint32(unsafe.Sizeof(trackMouseEvent{})), DwFlags: tmeLeave}
+		tme.HwndTrack = u.hwnd
+		pTrackMouseEvent.Call(uintptr(unsafe.Pointer(&tme)))
+	}
+	id := u.hitAt(x, y).id
+	if id != u.hover {
+		u.hover = id
+		u.invalidate()
+	}
+	if h := u.hitAt(x, y); h.id != "" && h.hand {
+		pSetCursor.Call(mustCursor(idcHand))
+	} else {
+		pSetCursor.Call(mustCursor(idcArrow))
+	}
+}
+
 func (u *ui) click(x, y int32) {
 	h := u.hitAt(x, y)
 	switch {
+	case h.id == "theme":
+		appThemeMode = cycleTheme(appThemeMode)
+		saveThemeMode(appThemeMode)
+		u.dark = applyTheme(u.hwnd)
+		u.toastNow("外观：" + themeLabel(appThemeMode))
 	case h.id == "copy":
 		if clipSet(phoneURL()) {
 			u.toastNow("地址已复制")
@@ -346,6 +406,12 @@ func (u *ui) invalidate() {
 
 // tick 每 1.2 秒看一次状态，变了才重绘，省得一直闪
 func (u *ui) tick() {
+	if appThemeMode == modeSystem {
+		if dark := !systemPrefersLight(); dark != u.dark {
+			u.dark = applyTheme(u.hwnd)
+			u.invalidate()
+		}
+	}
 	if u.toast != "" && time.Since(u.toastAt) > 1500*time.Millisecond {
 		u.toast = ""
 		u.invalidate()

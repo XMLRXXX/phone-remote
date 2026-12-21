@@ -11,56 +11,65 @@ import (
 // 这套是从 ChatClean 那边验证过的实现搬过来的，只留这个工具用得到的部分。
 
 var (
-	ole32 = syscall.NewLazyDLL("ole32.dll")
+	ole32    = syscall.NewLazyDLL("ole32.dll")
+	dwmapi   = syscall.NewLazyDLL("dwmapi.dll")
+	advapi32 = syscall.NewLazyDLL("advapi32.dll")
 
-	pRegisterClassExW   = user32.NewProc("RegisterClassExW")
-	pCreateWindowExW    = user32.NewProc("CreateWindowExW")
-	pDefWindowProcW     = user32.NewProc("DefWindowProcW")
-	pShowWindow         = user32.NewProc("ShowWindow")
-	pUpdateWindow       = user32.NewProc("UpdateWindow")
-	pGetMessageW        = user32.NewProc("GetMessageW")
-	pDispatchMessageW   = user32.NewProc("DispatchMessageW")
-	pPostQuitMessage    = user32.NewProc("PostQuitMessage")
-	pSetWindowTextW     = user32.NewProc("SetWindowTextW")
-	pGetClientRect      = user32.NewProc("GetClientRect")
-	pInvalidateRect     = user32.NewProc("InvalidateRect")
-	pBeginPaint         = user32.NewProc("BeginPaint")
-	pEndPaint           = user32.NewProc("EndPaint")
-	pLoadCursorW        = user32.NewProc("LoadCursorW")
-	pLoadImageW         = user32.NewProc("LoadImageW")
-	pSetCursor          = user32.NewProc("SetCursor")
-	pMessageBoxW        = user32.NewProc("MessageBoxW")
-	pDrawTextW          = user32.NewProc("DrawTextW")
-	pFillRect           = user32.NewProc("FillRect")
-	pSetTimer           = user32.NewProc("SetTimer")
-	pKillTimer          = user32.NewProc("KillTimer")
-	pGetDpiForWindow    = user32.NewProc("GetDpiForWindow")
+	pRegisterClassExW     = user32.NewProc("RegisterClassExW")
+	pCreateWindowExW      = user32.NewProc("CreateWindowExW")
+	pDefWindowProcW       = user32.NewProc("DefWindowProcW")
+	pShowWindow           = user32.NewProc("ShowWindow")
+	pUpdateWindow         = user32.NewProc("UpdateWindow")
+	pGetMessageW          = user32.NewProc("GetMessageW")
+	pDispatchMessageW     = user32.NewProc("DispatchMessageW")
+	pPostQuitMessage      = user32.NewProc("PostQuitMessage")
+	pSetWindowTextW       = user32.NewProc("SetWindowTextW")
+	pGetClientRect        = user32.NewProc("GetClientRect")
+	pInvalidateRect       = user32.NewProc("InvalidateRect")
+	pBeginPaint           = user32.NewProc("BeginPaint")
+	pEndPaint             = user32.NewProc("EndPaint")
+	pLoadCursorW          = user32.NewProc("LoadCursorW")
+	pLoadImageW           = user32.NewProc("LoadImageW")
+	pSetCursor            = user32.NewProc("SetCursor")
+	pMessageBoxW          = user32.NewProc("MessageBoxW")
+	pDrawTextW            = user32.NewProc("DrawTextW")
+	pFillRect             = user32.NewProc("FillRect")
+	pSetTimer             = user32.NewProc("SetTimer")
+	pKillTimer            = user32.NewProc("KillTimer")
+	pGetDpiForWindow      = user32.NewProc("GetDpiForWindow")
 	pSystemParametersInfo = user32.NewProc("SystemParametersInfoW")
-	pAdjustWindowRectEx = user32.NewProc("AdjustWindowRectEx")
-	pGetWindowRect      = user32.NewProc("GetWindowRect")
-	pSetForegroundWnd   = user32.NewProc("SetForegroundWindow")
-	pFindWindowW        = user32.NewProc("FindWindowW")
-	pCreateMutexW       = kernel32.NewProc("CreateMutexW")
-	pGetModuleHandleW   = kernel32.NewProc("GetModuleHandleW")
+	pAdjustWindowRectEx   = user32.NewProc("AdjustWindowRectEx")
+	pGetWindowRect        = user32.NewProc("GetWindowRect")
+	pSetForegroundWnd     = user32.NewProc("SetForegroundWindow")
+	pFindWindowW          = user32.NewProc("FindWindowW")
+	pScreenToClient       = user32.NewProc("ScreenToClient")
+	pSetCapture           = user32.NewProc("SetCapture")
+	pReleaseCapture       = user32.NewProc("ReleaseCapture")
+	pTrackMouseEvent      = user32.NewProc("TrackMouseEvent")
+	pCreateMutexW         = kernel32.NewProc("CreateMutexW")
+	pGetModuleHandleW     = kernel32.NewProc("GetModuleHandleW")
 
-	pCreateFontW        = gdi32.NewProc("CreateFontW")
-	pSetBkMode          = gdi32.NewProc("SetBkMode")
-	pSetTextColor       = gdi32.NewProc("SetTextColor")
-	pCreateSolidBrush   = gdi32.NewProc("CreateSolidBrush")
-	pCreatePen         = gdi32.NewProc("CreatePen")
-	pSelectObject      = gdi32.NewProc("SelectObject")
-	pDeleteObject      = gdi32.NewProc("DeleteObject")
-	pRoundRect         = gdi32.NewProc("RoundRect")
-	pLineTo            = gdi32.NewProc("LineTo")
-	pMoveToEx          = gdi32.NewProc("MoveToEx")
-	pEllipse           = gdi32.NewProc("Ellipse")
+	pCreateFontW            = gdi32.NewProc("CreateFontW")
+	pSetBkMode              = gdi32.NewProc("SetBkMode")
+	pSetTextColor           = gdi32.NewProc("SetTextColor")
+	pCreateSolidBrush       = gdi32.NewProc("CreateSolidBrush")
+	pCreatePen              = gdi32.NewProc("CreatePen")
+	pSelectObject           = gdi32.NewProc("SelectObject")
+	pDeleteObject           = gdi32.NewProc("DeleteObject")
+	pRoundRect              = gdi32.NewProc("RoundRect")
+	pLineTo                 = gdi32.NewProc("LineTo")
+	pMoveToEx               = gdi32.NewProc("MoveToEx")
+	pEllipse                = gdi32.NewProc("Ellipse")
 	pCreateCompatibleDC     = gdi32.NewProc("CreateCompatibleDC")
 	pCreateCompatibleBitmap = gdi32.NewProc("CreateCompatibleBitmap")
-	pCreateRoundRectRgn = gdi32.NewProc("CreateRoundRectRgn")
-	pSelectClipRgn     = gdi32.NewProc("SelectClipRgn")
-	pGetTextExtentPoint = gdi32.NewProc("GetTextExtentPoint32W")
-	pSetPixelV         = gdi32.NewProc("SetPixelV")
-	pRectangle         = gdi32.NewProc("Rectangle")
+	pCreateRoundRectRgn     = gdi32.NewProc("CreateRoundRectRgn")
+	pSelectClipRgn          = gdi32.NewProc("SelectClipRgn")
+	pGetTextExtentPoint     = gdi32.NewProc("GetTextExtentPoint32W")
+	pSetPixelV              = gdi32.NewProc("SetPixelV")
+	pRectangle              = gdi32.NewProc("Rectangle")
+
+	pDwmSetWindowAttribute = dwmapi.NewProc("DwmSetWindowAttribute")
+	pRegGetValueW          = advapi32.NewProc("RegGetValueW")
 
 	pShellExecuteW = shell32.NewProc("ShellExecuteW")
 	pOleInitialize = ole32.NewProc("OleInitialize")
@@ -96,19 +105,22 @@ const (
 	dtEndEllipsis = 0x00008000
 	dtNoPrefix    = 0x00000800
 
-	wmCreate       = 0x0001
-	wmDestroy      = 0x0002
-	wmPaint        = 0x000F
-	wmClose        = 0x0010
-	wmEraseBkgnd   = 0x0014
-	wmGetMinMaxInfo = 0x0024
-	wmSetCursor    = 0x0020
-	wmLButtonDown  = 0x0201
-	wmMouseMove    = 0x0200
-	wmMouseLeave   = 0x02A3
-	wmTimer        = 0x0113
-	wmDpiChanged   = 0x02E0
-	wmQuit         = 0x0012
+	wmCreate          = 0x0001
+	wmDestroy         = 0x0002
+	wmPaint           = 0x000F
+	wmClose           = 0x0010
+	wmEraseBkgnd      = 0x0014
+	wmGetMinMaxInfo   = 0x0024
+	wmSetCursor       = 0x0020
+	wmLButtonDown     = 0x0201
+	wmMouseMove       = 0x0200
+	wmMouseLeave      = 0x02A3
+	wmCaptureChanged  = 0x0215
+	wmSettingChange   = 0x001A
+	wmDwmColorChanged = 0x0320
+	wmTimer           = 0x0113
+	wmDpiChanged      = 0x02E0
+	wmQuit            = 0x0012
 
 	mbOK       = 0x00000000
 	mbYesNo    = 0x00000004
@@ -120,6 +132,10 @@ const (
 	dpiAwarePerMonitorV2 = -4
 
 	transparent = 1
+
+	tmeLeave        = 0x00000002
+	rrfRtRegDWORD   = 0x00000010
+	hkeyCurrentUser = 0x80000001
 )
 
 type rect struct{ Left, Top, Right, Bottom int32 }
@@ -145,6 +161,13 @@ type paintStruct struct {
 	RgbReserved [32]byte
 }
 
+type trackMouseEvent struct {
+	CbSize      uint32
+	DwFlags     uint32
+	HwndTrack   uintptr
+	DwHoverTime uint32
+}
+
 type minMaxInfo struct {
 	PtReserved     point
 	PtMaxSize      point
@@ -157,8 +180,6 @@ func utf16p(s string) *uint16 {
 	p, _ := syscall.UTF16PtrFromString(s)
 	return p
 }
-
-func rgb(r, g, b byte) uint32 { return uint32(r) | uint32(g)<<8 | uint32(b)<<16 }
 
 func lerpColor(a, b uint32, t float64) uint32 {
 	if t < 0 {
@@ -277,4 +298,36 @@ func askYesNo(title, text string) bool {
 
 func openURL(u string) {
 	pShellExecuteW.Call(0, uintptr(unsafe.Pointer(utf16p("open"))), uintptr(unsafe.Pointer(utf16p(u))), 0, 0, swShow)
+}
+
+// systemPrefersLight 读取 Windows「应用」深浅色开关，读不到时默认浅色。
+func systemPrefersLight() bool {
+	var val uint32
+	var size uint32 = 4
+	r, _, _ := pRegGetValueW.Call(
+		hkeyCurrentUser,
+		uintptr(unsafe.Pointer(utf16p(`Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`))),
+		uintptr(unsafe.Pointer(utf16p("AppsUseLightTheme"))),
+		0, rrfRtRegDWORD, uintptr(unsafe.Pointer(&val)), uintptr(unsafe.Pointer(&size)),
+	)
+	if r != 0 {
+		return true
+	}
+	return val != 0
+}
+
+// setDarkTitleBar 让 Windows 10/11 的标题栏跟随内容深浅色；旧系统失败时静默忽略。
+func setDarkTitleBar(hwnd uintptr, dark bool) {
+	if hwnd == 0 {
+		return
+	}
+	var v uintptr
+	if dark {
+		v = 1
+	}
+	for _, attr := range []uintptr{20, 19} { // DWMWA_USE_IMMERSIVE_DARK_MODE（新版/旧版）
+		if r, _, _ := pDwmSetWindowAttribute.Call(hwnd, attr, uintptr(unsafe.Pointer(&v)), 4); r == 0 {
+			return
+		}
+	}
 }

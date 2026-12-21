@@ -8,9 +8,11 @@ import (
 )
 
 // 所有绘制都在这里。坐标是 96dpi 下的逻辑像素，u.r() 负责乘缩放。
+// 视觉：Apple HIG 的纸面层级与排版 + Spotify Desktop 的克制中性面板；主色统一品牌蓝。
 
 const (
 	dtWordBreak = 0x0010
+	pageTop     = int32(56) // 顶栏高度
 )
 
 func (u *ui) paint(hwnd uintptr) {
@@ -37,119 +39,191 @@ func (u *ui) paint(hwnd uintptr) {
 	pDeleteObject.Call(memDC)
 }
 
+func (u *ui) margin(W int32) int32 {
+	if W < 560 {
+		return 16
+	}
+	return 24
+}
+
 func (u *ui) draw(g *gfx, W, H int32) {
 	u.hits = u.hits[:0]
 	g.fillRect(u.r(0, 0, W, H), th.bg)
 
-	u.drawAppbar(g, W)
-	u.drawHero(g, W)
-	u.drawStats(g, W)
-	u.drawAlt(g, W)
-	u.drawNote(g, W)
-	logTop := int32(446)
+	mx := u.margin(W)
+	u.drawAppbar(g, W, mx)
+	u.drawHero(g, W, mx)
+	u.drawStats(g, W, mx)
+	u.drawAlt(g, W, mx)
+	u.drawNote(g, W, mx)
+	logTop := int32(456)
 	logH := H - 46 - logTop
+	if logH < 60 {
+		logH = 60
+	}
 	if logH > 224 { // 窗口拉高时别把日志卡撑成一整片空框
 		logH = 224
 	}
-	u.drawLogs(g, W, logTop, logH)
-	u.drawFoot(g, W, H)
+	u.drawLogs(g, W, mx, logTop, logH)
+	u.drawFoot(g, W, H, mx)
 
 	if u.toast != "" {
-		u.drawToast(g, W, H)
+		u.drawToast(g, W, H, mx)
 	}
 }
 
 /* ---------------- 顶栏 ---------------- */
 
-func (u *ui) drawAppbar(g *gfx, W int32) {
-	// 品牌方块：青到靛的渐变
-	g.gradRoundRect(u.r(16, 14, 30, 30), u.s(9), th.accent, th.accent2)
-	g.text("PR", u.r(16, 14, 30, 30), u.fonts.label, th.ink, dtCenter|dtVCenter|dtSingleLine)
+func (u *ui) drawAppbar(g *gfx, W, mx int32) {
+	g.fillRect(u.r(0, 0, W, pageTop), th.bg)
+	g.line(u.s(0), u.s(pageTop-1), u.s(W), u.s(pageTop-1), th.line, 1)
 
-	g.text("PhoneRemote", u.r(56, 12, 200, 22), u.fonts.name, th.text, dtLeft|dtVCenter|dtSingleLine)
-	g.text("手机遥控", u.r(56, 32, 120, 16), u.fonts.tiny, th.muted, dtLeft|dtVCenter|dtSingleLine)
+	// 平铺品牌蓝方块，不再用青到靛的渐变
+	icon := u.r(mx, 14, 28, 28)
+	g.roundRect(icon, u.s(8), th.accentFill, th.accentFill)
+	g.text("PR", icon, u.fonts.label, th.onAccent, dtCenter|dtVCenter|dtSingleLine|dtNoPrefix)
 
-	// 右边两个胶囊，从右往左排
+	g.text("PhoneRemote", u.r(mx+38, 11, 220, 22), u.fonts.name, th.text, dtLeft|dtVCenter|dtSingleLine|dtNoPrefix)
+	g.text("手机遥控", u.r(mx+38, 32, 160, 16), u.fonts.tiny, th.muted, dtLeft|dtVCenter|dtSingleLine)
+
+	// 右侧：版本 / 外观 / 连接状态，从右往左排
 	verText := "v" + version
-	vw := measureText(g.hdc, u.fonts.tiny, verText) + u.s(20)
-	vx := W - 16 - int32(float64(vw)/u.scale)
-	g.roundRect(u.r(vx, 18, int32(float64(vw)/u.scale), 24), u.s(12), th.surface, th.line)
-	g.text(verText, u.r(vx, 18, int32(float64(vw)/u.scale), 24), u.fonts.tiny, th.muted2, dtCenter|dtVCenter|dtSingleLine)
+	vw := u.scaleW(g, u.fonts.tiny, verText) + 20
+	vx := W - mx - vw
+	g.roundRect(u.r(vx, 15, vw, 26), u.s(13), th.surface2, th.line)
+	g.text(verText, u.r(vx, 15, vw, 26), u.fonts.tiny, th.muted, dtCenter|dtVCenter|dtSingleLine)
 
-	stText := "运行中"
-	sw := measureText(g.hdc, u.fonts.tiny, stText) + u.s(36)
-	sx := vx - 8 - int32(float64(sw)/u.scale)
-	g.roundRect(u.r(sx, 18, int32(float64(sw)/u.scale), 24), u.s(12), th.surface, th.line)
-	g.dot(u.s(sx)+u.s(14), u.s(30), u.s(3), th.ok)
-	g.text(stText, u.r(sx+22, 18, int32(float64(sw)/u.scale)-22, 24), u.fonts.tiny, th.muted2, dtLeft|dtVCenter|dtSingleLine)
+	themeText := themeLabel(appThemeMode)
+	tw := u.scaleW(g, u.fonts.tiny, themeText) + 38
+	tx := vx - 8 - tw
+	tfill, tborder, ttext := th.surface, th.line, th.muted2
+	if u.hover == "theme" {
+		tfill, tborder, ttext = th.hover, th.accent, th.accent
+	}
+	if u.pressed == "theme" {
+		tfill = th.active
+	}
+	g.roundRect(u.r(tx, 14, tw, 28), u.s(10), tfill, tborder)
+	// 小外观图标：浅蓝底 + 蓝色圆心
+	ic := u.r(tx+10, 22, 12, 12)
+	g.circle(ic, th.accentSoft, th.accent)
+	g.dot(u.s(tx+16), u.s(28), u.s(2), th.accent)
+	g.text(themeText, u.r(tx+26, 14, tw-30, 28), u.fonts.tiny, ttext, dtLeft|dtVCenter|dtSingleLine)
+	u.hits = append(u.hits, hit{"theme", u.r(tx, 14, tw, 28), true})
+
+	conn, ip, ago := clientState()
+	stText := "等待连接"
+	dotColor := th.muted3
+	if conn {
+		stText = "已连接"
+		dotColor = th.ok
+	}
+	sw := u.scaleW(g, u.fonts.tiny, stText) + 32
+	sx := tx - 8 - sw
+	g.roundRect(u.r(sx, 15, sw, 26), u.s(13), th.surface2, th.line)
+	g.dot(u.s(sx+14), u.s(28), u.s(3), dotColor)
+	g.text(stText, u.r(sx+23, 15, sw-27, 26), u.fonts.tiny, th.muted2, dtLeft|dtVCenter|dtSingleLine)
+	_ = ip
+	_ = ago
+}
+
+// scaleW 把 measureText 的物理像素结果换算成逻辑宽度
+func (u *ui) scaleW(g *gfx, font uintptr, s string) int32 {
+	w := measureText(g.hdc, font, s)
+	return int32(float64(w)/u.scale + 0.5)
 }
 
 /* ---------------- 主卡：二维码 + 地址 + 配对码 ---------------- */
 
-func (u *ui) drawHero(g *gfx, W int32) {
-	const cardY, cardH = int32(62), int32(230)
-	g.roundRect(u.r(16, cardY, W-32, cardH), u.s(18), th.surface, th.line)
+func (u *ui) drawHero(g *gfx, W, mx int32) {
+	const cardY, cardH = int32(64), int32(218)
+	cardX := mx
+	cardW := W - mx*2
+	g.roundRect(u.r(cardX, cardY, cardW, cardH), u.s(18), th.surface, th.line)
 
-	// 二维码白块
-	g.roundRect(u.r(32, cardY+14, 200, 200), u.s(14), rgb(0xff, 0xff, 0xff), rgb(0xff, 0xff, 0xff))
-	u.drawQR(g, u.r(52, cardY+26, 160, 160))
-	g.text("手机扫码打开 · 免输配对码", u.r(32, cardY+188, 200, 18), u.fonts.tiny, rgb(0x54, 0x61, 0x7a),
+	qrSize := int32(176)
+	if W < 560 {
+		qrSize = 156
+	}
+	qrX := cardX + 16
+	qrY := cardY + 16
+	// 二维码白块（始终白底黑码，保证可扫）
+	g.roundRect(u.r(qrX, qrY, qrSize, qrSize), u.s(14), rgb(0xFF, 0xFF, 0xFF), th.line)
+	inner := qrSize - 24
+	u.drawQR(g, u.r(qrX+12, qrY+12, inner, inner))
+	g.text("手机扫码打开 · 免输配对码", u.r(qrX-4, qrY+qrSize+4, qrSize+8, 18), u.fonts.tiny, th.muted,
 		dtCenter|dtVCenter|dtSingleLine)
 
-	right := int32(248)
-	rightW := W - 32 - right
+	right := qrX + qrSize + 16
+	rightW := cardX + cardW - 16 - right
 
-	g.text("手机浏览器打开（要和电脑同一个 Wi-Fi）", u.r(right, cardY+14, rightW, 16),
-		u.fonts.label, th.muted, dtLeft|dtVCenter|dtSingleLine)
+	openHint := "手机浏览器打开（和电脑同一个 Wi-Fi）"
+	if rightW < 300 {
+		openHint = "同一 Wi-Fi 下用手机打开"
+	}
+	g.text(openHint, u.r(right, cardY+12, rightW, 18), u.fonts.label, th.muted,
+		dtLeft|dtVCenter|dtSingleLine|dtEndEllipsis)
 
 	// 地址行
 	addrY := cardY + 34
-	g.roundRect(u.r(right, addrY, rightW, 40), u.s(12), th.surface2, th.line)
+	addrFill, addrBorder := th.surface2, th.line
+	g.roundRect(u.r(right, addrY, rightW, 40), u.s(10), addrFill, addrBorder)
 	url := phoneURL()
-	g.text(url, u.r(right+11, addrY, rightW-52, 40), u.fonts.mono, rgb(0xdf, 0xf6, 0xfb),
+	g.text(url, u.r(right+12, addrY, rightW-48, 40), u.fonts.mono, th.text,
 		dtLeft|dtVCenter|dtSingleLine|dtEndEllipsis)
 
-	// 复制按钮
-	btn := u.r(right+rightW-40, addrY+6, 28, 28)
-	bc := th.line
+	// 复制按钮 32×32
+	btn := u.r(right+rightW-36, addrY+4, 32, 32)
+	bfill, bborder, bicon := th.surface, th.line, th.muted
 	if u.hover == "copy" {
-		bc = rgb(0x3b, 0x6e, 0xa8)
+		bfill, bborder, bicon = th.hover, th.accent, th.accent
 	}
-	g.roundRect(btn, u.s(8), rgb(0x16, 0x20, 0x2e), bc)
-	u.drawCopyIcon(g, btn)
+	if u.pressed == "copy" {
+		bfill = th.active
+	}
+	g.roundRect(btn, u.s(8), bfill, bborder)
+	u.drawCopyIcon(g, btn, bicon)
 	u.hits = append(u.hits, hit{"copy", btn, true})
 
-	// 配对码
-	g.text("配对码（6 位）", u.r(right, cardY+84, 160, 16), u.fonts.label, th.muted,
+	// 配对码行：标签 + “换一个”次级按钮
+	rowY := cardY + 84
+	g.text("配对码（6 位）", u.r(right, rowY, rightW-80, 18), u.fonts.label, th.muted,
 		dtLeft|dtVCenter|dtSingleLine)
-	u.drawCode(g, right, cardY+100)
 
-	// 换一个
-	nb := u.r(right+rightW-64, cardY+102, 64, 28)
-	nbc := rgb(0x29, 0x40, 0x5a)
+	nb := u.r(right+rightW-68, rowY-4, 68, 28)
+	nfill, nborder, ntext := th.surface, th.line, th.muted2
 	if u.hover == "newcode" {
-		nbc = th.accent
+		nfill, nborder, ntext = th.hover, th.accent, th.accent
 	}
-	g.roundRect(nb, u.s(8), rgb(0x0d, 0x1d, 0x24), nbc)
-	g.text("换一个", nb, u.fonts.tiny, rgb(0x9f, 0xe9, 0xf6), dtCenter|dtVCenter|dtSingleLine)
+	if u.pressed == "newcode" {
+		nfill = th.active
+	}
+	g.roundRect(nb, u.s(10), nfill, nborder)
+	g.text("换一个", nb, u.fonts.tiny, ntext, dtCenter|dtVCenter|dtSingleLine)
 	u.hits = append(u.hits, hit{"newcode", nb, true})
 
+	u.drawCode(g, right, cardY+108)
+
 	// 两步说明
-	u.drawStep(g, right, cardY+150, "1", "手机连和电脑同一个 Wi-Fi，别连访客网络")
-	u.drawStep(g, right, cardY+174, "2", "打开上面的地址，或用微信「扫一扫」扫码")
+	stepFont := u.fonts.small
+	if rightW < 260 {
+		stepFont = u.fonts.tiny
+	}
+	u.drawStep(g, stepFont, right, cardY+148, "1", "手机连和电脑同一个 Wi-Fi，别连访客网络")
+	u.drawStep(g, stepFont, right, cardY+174, "2", "打开上面的地址，或用微信「扫一扫」扫码")
 }
 
-func (u *ui) drawStep(g *gfx, x, y int32, n, text string) {
-	g.circle(u.r(x, y, 16, 16), rgb(0x0d, 0x2b, 0x33), rgb(0x1d, 0x4a, 0x55))
-	g.text(n, u.r(x, y, 16, 16), u.fonts.tiny, th.accent, dtCenter|dtVCenter|dtSingleLine)
-	g.text(text, u.r(x+24, y-2, 300, 20), u.fonts.small, th.muted2, dtLeft|dtVCenter|dtSingleLine)
+func (u *ui) drawStep(g *gfx, font uintptr, x, y int32, n, text string) {
+	g.circle(u.r(x, y+1, 18, 18), th.accentSoft, th.accentSoft)
+	g.text(n, u.r(x, y+1, 18, 18), u.fonts.tiny, th.accent, dtCenter|dtVCenter|dtSingleLine)
+	g.text(text, u.r(x+26, y-1, 380, 20), font, th.muted, dtLeft|dtVCenter|dtSingleLine|dtEndEllipsis)
 }
 
 func (u *ui) drawCode(g *gfx, x, y int32) {
 	code := token()
 	// 逐字画，手动加字距（GDI 没有 letter-spacing）
 	cx := u.s(x)
-	cy := u.r(x, y, 10, 34)
+	cy := u.r(x, y, 10, 38)
 	for i := 0; i < len(code); i++ {
 		ch := string(code[i])
 		g.text(ch, rect{cx, cy.Top, cx + u.s(40), cy.Bottom}, u.fonts.code, th.text,
@@ -158,13 +232,20 @@ func (u *ui) drawCode(g *gfx, x, y int32) {
 	}
 }
 
-func (u *ui) drawCopyIcon(g *gfx, r rect) {
+func (u *ui) drawCopyIcon(g *gfx, r rect, color uint32) {
 	// 两个重叠的小方框，表示复制
-	tr := rgb(0x9f, 0xb2, 0xc9)
-	base := rgb(0x16, 0x20, 0x2e)
-	o := u.s(4)
-	g.roundRect(rect{r.Left + o, r.Top + o, r.Left + o + u.s(9), r.Top + o + u.s(9)}, u.s(1), base, tr)
-	g.roundRect(rect{r.Left + u.s(8), r.Top + u.s(8), r.Left + u.s(8) + u.s(9), r.Top + u.s(8) + u.s(9)}, u.s(1), base, tr)
+	base := r
+	o := u.s(5)
+	g.roundRect(rect{r.Left + o, r.Top + o, r.Left + o + u.s(10), r.Top + o + u.s(10)}, u.s(2), baseFill(base, color), color)
+	g.roundRect(rect{r.Left + u.s(10), r.Top + u.s(10), r.Left + u.s(10) + u.s(10), r.Top + u.s(10) + u.s(10)}, u.s(2), baseFill(base, color), color)
+}
+
+// baseFill 用按钮底色盖住重叠的内部，避免另一个方框被描边穿过
+func baseFill(r rect, _ uint32) uint32 {
+	if theUI != nil && theUI.hover == "copy" {
+		return th.hover
+	}
+	return th.surface
 }
 
 /* ---------------- 二维码 ---------------- */
@@ -195,7 +276,7 @@ func (u *ui) drawQR(g *gfx, box rect) {
 	edge := func(i int) int32 {
 		return int32(float64(i)*float64(side)/float64(n) + 0.5)
 	}
-	dark := rgb(0x0b, 0x12, 0x20)
+	dark := rgb(0x11, 0x11, 0x13)
 	for r := 0; r < n; r++ {
 		for c := 0; c < n; c++ {
 			if !u.qrCells[r][c] {
@@ -210,12 +291,12 @@ func (u *ui) drawQR(g *gfx, box rect) {
 	}
 }
 
-/* ---------------- 状态三格 ---------------- */
+/* ---------------- 状态三格（单卡三列，不再卡套卡） ---------------- */
 
-func (u *ui) drawStats(g *gfx, W int32) {
-	const y, h = int32(302), int32(54)
-	gap := int32(8)
-	bw := (W - 32 - gap*2) / 3
+func (u *ui) drawStats(g *gfx, W, mx int32) {
+	const y, h = int32(294), int32(60)
+	cardW := W - mx*2
+	g.roundRect(u.r(mx, y, cardW, h), u.s(16), th.surface, th.line)
 
 	conn, ip, ago := clientState()
 	phoneV := "还没连上"
@@ -230,39 +311,52 @@ func (u *ui) drawStats(g *gfx, W int32) {
 		fwV = "没放行，右键管理员运行"
 		fwC = th.bad
 	}
-	u.statCard(g, 16, y, bw, h, "手机", phoneV, phoneC)
-	u.statCard(g, 16+bw+gap, y, bw, h, "防火墙", fwV, fwC)
-	u.statCard(g, 16+(bw+gap)*2, y, bw, h, "监听", "0.0.0.0:"+fmt.Sprint(phonePort), th.muted)
+	bw := cardW / 3
+	if bw < 180 {
+		fwV = "未放行，需管理员"
+		if fwOK {
+			fwV = "已放行 " + fmt.Sprint(phonePort)
+		}
+	}
+	for i := int32(1); i < 3; i++ {
+		x := mx + bw*i
+		g.line(u.s(x), u.s(y+12), u.s(x), u.s(y+h-12), th.line, 1)
+	}
+	u.statCol(g, mx, y, bw, "手机", phoneV, phoneC)
+	u.statCol(g, mx+bw, y, bw, "防火墙", fwV, fwC)
+	u.statCol(g, mx+bw*2, y, bw, "监听", "0.0.0.0:"+fmt.Sprint(phonePort), th.accent)
 }
 
-func (u *ui) statCard(g *gfx, x, y, w, h int32, label, value string, dotColor uint32) {
-	g.roundRect(u.r(x, y, w, h), u.s(12), th.bg, th.line)
-	g.text(label, u.r(x+12, y+7, w-24, 14), u.fonts.tiny, th.muted, dtLeft|dtVCenter|dtSingleLine)
-	g.dot(u.s(x+16), u.s(y+34), u.s(3), dotColor)
-	g.text(value, u.r(x+26, y+24, w-36, 20), u.fonts.small, rgb(0xdb, 0xe7, 0xf5),
+func (u *ui) statCol(g *gfx, x, y, w int32, label, value string, dotColor uint32) {
+	g.text(label, u.r(x+16, y+8, w-24, 16), u.fonts.tiny, th.muted, dtLeft|dtVCenter|dtSingleLine)
+	g.dot(u.s(x+19), u.s(y+40), u.s(3), dotColor)
+	g.text(value, u.r(x+29, y+28, w-40, 22), u.fonts.small, th.text,
 		dtLeft|dtVCenter|dtSingleLine|dtEndEllipsis)
 }
 
 /* ---------------- 备用地址 ---------------- */
 
-func (u *ui) drawAlt(g *gfx, W int32) {
-	const y = int32(366)
+func (u *ui) drawAlt(g *gfx, W, mx int32) {
+	const y = int32(364)
 	label := "打不开就试这些"
-	g.text(label, u.r(16, y, 110, 20), u.fonts.small, th.muted, dtLeft|dtVCenter|dtSingleLine)
-	x := 16 + int32(float64(measureText(g.hdc, u.fonts.small, label))/u.scale) + 10
+	g.text(label, u.r(mx, y, 110, 22), u.fonts.tiny, th.muted, dtLeft|dtVCenter|dtSingleLine)
+	x := mx + u.scaleW(g, u.fonts.tiny, label) + 8
 	for _, ip := range otherIPs() {
 		t := ip
-		tw := int32(float64(measureText(g.hdc, u.fonts.monoSm, t))/u.scale) + 16
-		if x+tw > W-16 || tw > 160 {
+		tw := u.scaleW(g, u.fonts.monoSm, t) + 18
+		if x+tw > W-mx || tw > 160 {
 			break
 		}
-		box := u.r(x, y, tw, 22)
-		border := rgb(0x22, 0x32, 0x4a)
+		box := u.r(x, y, tw, 24)
+		fill, border, text := th.surface2, th.line, th.muted2
 		if u.hover == "ip: "+t {
-			border = th.accent
+			fill, border, text = th.hover, th.accent, th.accent
 		}
-		g.roundRect(box, u.s(7), rgb(0x11, 0x1a, 0x27), border)
-		g.text(t, box, u.fonts.monoSm, rgb(0xa9, 0xbd, 0xd2), dtCenter|dtVCenter|dtSingleLine)
+		if u.pressed == "ip: "+t {
+			fill = th.active
+		}
+		g.roundRect(box, u.s(8), fill, border)
+		g.text(t, box, u.fonts.monoSm, text, dtCenter|dtVCenter|dtSingleLine)
 		u.hits = append(u.hits, hit{"ip: " + t, box, true})
 		x += tw + 6
 	}
@@ -270,51 +364,69 @@ func (u *ui) drawAlt(g *gfx, W int32) {
 
 /* ---------------- 提示条 ---------------- */
 
-func (u *ui) drawNote(g *gfx, W int32) {
-	const y = int32(398)
-	g.fillRect(u.r(16, y+2, 2, 36), rgb(0x6b, 0x51, 0x22))
-	g.text("微信 / QQ 控不了——它们会判定环境异常，要求「确保安全重新登录」，这是对方风控，绕不过。",
-		u.r(26, y, W-52, 18), u.fonts.tiny, rgb(0x8b, 0x9c, 0xb3), dtLeft|dtVCenter|dtSingleLine|dtEndEllipsis)
-	g.text("鼠标、键盘、剪贴板只在浏览器、播放器、资源管理器这类普通窗口上正常工作。",
-		u.r(26, y+19, W-52, 18), u.fonts.tiny, rgb(0x8b, 0x9c, 0xb3), dtLeft|dtVCenter|dtSingleLine|dtEndEllipsis)
+func (u *ui) drawNote(g *gfx, W, mx int32) {
+	const y, h = int32(398), int32(46)
+	g.roundRect(u.r(mx, y, W-mx*2, h), u.s(12), th.surface2, th.line)
+	g.roundRect(u.r(mx+12, y+10, 3, 26), u.s(1), th.accent, th.accent)
+
+	line1 := "微信 / QQ 控不了——它们会判定环境异常，要求「确保安全重新登录」，这是对方风控，绕不过。"
+	line2 := "鼠标、键盘、剪贴板只在浏览器、播放器、资源管理器这类普通窗口上正常工作。"
+	if W < 560 {
+		line1 = "微信 / QQ 有环境风控，控不了。"
+		line2 = "鼠标、键盘、剪贴板在普通窗口可用。"
+	}
+	g.text(line1, u.r(mx+25, y+4, W-mx*2-37, 18), u.fonts.tiny, th.muted2,
+		dtLeft|dtVCenter|dtSingleLine|dtEndEllipsis)
+	g.text(line2, u.r(mx+25, y+23, W-mx*2-37, 18), u.fonts.tiny, th.muted,
+		dtLeft|dtVCenter|dtSingleLine|dtEndEllipsis)
 }
 
 /* ---------------- 运行记录 ---------------- */
 
-func (u *ui) drawLogs(g *gfx, W, y, h int32) {
+func (u *ui) drawLogs(g *gfx, W, mx, y, h int32) {
 	if h < 60 {
 		h = 60
 	}
-	g.roundRect(u.r(16, y, W-32, h), u.s(16), th.surface, th.line)
-	g.text("运行记录", u.r(30, y+8, 120, 18), u.fonts.small, rgb(0xc8, 0xd7, 0xe8),
+	cardW := W - mx*2
+	g.roundRect(u.r(mx, y, cardW, h), u.s(16), th.surface, th.line)
+	g.text("运行记录", u.r(mx+16, y+7, 120, 20), u.fonts.h2, th.text,
 		dtLeft|dtVCenter|dtSingleLine)
-	g.text("看一眼就知道卡在哪", u.r(30, y+8, W-60, 18), u.fonts.tiny, rgb(0x6f, 0x80, 0x98),
+	g.text("看一眼就知道卡在哪", u.r(mx+16, y+7, cardW-32, 20), u.fonts.tiny, th.muted,
 		dtRight|dtVCenter|dtSingleLine)
-	g.line(u.s(30), u.s(y+32), u.s(W-30), u.s(y+32), rgb(0x14, 0x1d, 0x2a), 1)
+	g.line(u.s(mx+16), u.s(y+33), u.s(mx+cardW-16), u.s(y+33), th.line, 1)
 
 	lg := logsSnapshot()
 	if len(lg) > 5 {
 		lg = lg[len(lg)-5:]
 	}
 	ly := y + 40
+	if len(lg) == 0 {
+		g.text("等待手机连接…", u.r(mx+16, ly, cardW-32, 18), u.fonts.monoSm, th.muted3,
+			dtLeft|dtVCenter|dtSingleLine)
+		return
+	}
 	for _, e := range lg {
-		g.text(e.T, u.r(30, ly, 62, 18), u.fonts.monoSm, rgb(0x5d, 0x71, 0x88), dtLeft|dtVCenter|dtSingleLine)
-		g.text(e.M, u.r(96, ly, W-126, 18), u.fonts.monoSm, th.muted2, dtLeft|dtVCenter|dtSingleLine)
+		if ly+18 > y+h-4 {
+			break
+		}
+		g.text(e.T, u.r(mx+16, ly, 64, 18), u.fonts.monoSm, th.muted3, dtLeft|dtVCenter|dtSingleLine)
+		g.text(e.M, u.r(mx+84, ly, cardW-100, 18), u.fonts.monoSm, th.muted2,
+			dtLeft|dtVCenter|dtSingleLine|dtEndEllipsis)
 		ly += 18
 	}
 }
 
 /* ---------------- 底栏 ---------------- */
 
-func (u *ui) drawFoot(g *gfx, W, H int32) {
+func (u *ui) drawFoot(g *gfx, W, H, mx int32) {
 	y := H - 30
-	g.line(u.s(16), u.s(y-4), u.s(W-16), u.s(y-4), rgb(0x14, 0x1d, 0x2a), 1)
-	g.text("关窗口 = 停止 · 不写注册表 · 不装服务", u.r(16, y, 300, 20), u.fonts.tiny, rgb(0x6f, 0x80, 0x98),
-		dtLeft|dtVCenter|dtSingleLine)
+	g.line(u.s(mx), u.s(y-8), u.s(W-mx), u.s(y-8), th.line, 1)
+	g.text("关窗口 = 停止 · 不写注册表 · 不装服务", u.r(mx, y, 320, 20), u.fonts.tiny, th.muted,
+		dtLeft|dtVCenter|dtSingleLine|dtEndEllipsis)
 
-	r := u.r(W-116, y, 100, 20)
+	r := u.r(W-mx-92, y, 92, 20)
 	lbl := "日志 run.log"
-	c := rgb(0x6f, 0x80, 0x98)
+	c := th.muted
 	if u.hover == "logfile" {
 		c = th.accent
 	}
@@ -324,11 +436,11 @@ func (u *ui) drawFoot(g *gfx, W, H int32) {
 
 /* ---------------- toast ---------------- */
 
-func (u *ui) drawToast(g *gfx, W, H int32) {
-	tw := int32(float64(measureText(g.hdc, u.fonts.small, u.toast))/u.scale) + 24
-	x := W - 18 - tw
-	y := H - 62
-	g.roundRect(u.r(x, y, tw, 26), u.s(13), rgb(0x12, 0x30, 0x3a), rgb(0x2d, 0x6a, 0x7a))
-	g.text(u.toast, u.r(x, y, tw, 26), u.fonts.small, rgb(0x9f, 0xe9, 0xf6),
+func (u *ui) drawToast(g *gfx, W, H, mx int32) {
+	tw := u.scaleW(g, u.fonts.tiny, u.toast) + 28
+	x := W - mx - tw
+	y := H - 72
+	g.roundRect(u.r(x, y, tw, 28), u.s(14), th.toastBg, th.toastBg)
+	g.text(u.toast, u.r(x, y, tw, 28), u.fonts.tiny, th.toastText,
 		dtCenter|dtVCenter|dtSingleLine)
 }

@@ -30,7 +30,7 @@
         transition:transform .12s ease,background .18s,border-color .18s,color .18s}
   /* 按下先缩一下，iOS 那种手感；打开的面板按钮常亮，一眼看得出现在在哪个面板里 */
   .chip:active{transform:scale(.94)}
-  .chip.on{background:#1d4ed8;border-color:#2563eb;color:#fff}
+  .chip.on{background:#0066CC;border-color:#0071E3;color:#fff}
   .mode{display:flex;background:#161b24;border-radius:9px;padding:2px;border:1px solid #222a36;flex:none}
   .mode button{border:0;background:transparent;color:#9aa8bd;font-size:clamp(11px,3vw,12px);
         padding:clamp(4px,1.2vw,6px) clamp(6px,1.8vw,8px);border-radius:7px;font-family:inherit}
@@ -38,7 +38,7 @@
   #pad{flex:1;min-height:80px;position:relative;border-radius:16px;touch-action:none;transition:border-color .2s;
        background:radial-gradient(120% 90% at 50% 0%,#141b26 0%,#0e131b 70%);
        border:1px solid #1d2532;overflow:hidden}
-  #pad.pointer{border-color:#2f5c94;box-shadow:inset 0 0 0 1px rgba(37,99,235,.18)}
+  #pad.pointer{border-color:#409CFF;box-shadow:inset 0 0 0 1px rgba(37,99,235,.18)}
   body.nohint #hint{display:none !important}
   #hint{position:absolute;inset:0;display:flex;flex-direction:column;
         align-items:center;justify-content:center;gap:6px;color:#7d8ea6;
@@ -65,7 +65,7 @@
 
 
   /* 三段模式开关：选中的那格蓝底白字，一眼能看出当前在哪个模式 */
-  .mode button.on{background:#1d4ed8;color:#fff;font-weight:600}
+  .mode button.on{background:#0066CC;color:#fff;font-weight:600}
   #sensBtn.hide{display:none}
 
   /* 模式开关挪到触控板下方：拇指顺着往下滑就到；刷抖音时自动浮在四宫格上面 */
@@ -86,14 +86,14 @@
   #dyGrid .dykey .big{font-size:clamp(54px,21vw,104px);line-height:1}
   #dyGrid .dykey small{font-size:clamp(12px,3.4vw,15px);color:#9dabbd;letter-spacing:.5px}
   #dyGrid .dykey:active{background:#22304a;border-color:#3b6ea8;color:#fff}
-  #dyGrid .dykey.main{border-color:#2f5c94;background:#16213a}
+  #dyGrid .dykey.main{border-color:#409CFF;background:#16213a}
   #dyGrid .dykey.main small{color:#9dc0ea}
 
   /* 中间圆形暂停键：只点不连发，直径 56（窄屏 48） */
   #dyGrid{position:relative}
   #pauseBtn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;
       width:56px;height:56px;border-radius:50%;display:none;align-items:center;justify-content:center;
-      gap:6px;background:#1b2433;border:1px solid #2f5c94;padding:0;
+      gap:6px;background:#1b2433;border:1px solid #409CFF;padding:0;
       box-shadow:0 6px 20px rgba(0,0,0,.55),inset 0 0 0 1px rgba(37,99,235,.18);
       transition:transform .12s ease,background-color .12s ease}
   body.dy #pauseBtn{display:flex}
@@ -140,7 +140,7 @@
      -webkit-overflow-scrolling:touch;touch-action:pan-y}
   #help.show{display:block}
   #help .inner{max-width:520px;margin:0 auto;color:#cfd8e6;font-size:13px;line-height:1.8}
-  #help h4{margin:16px 0 4px;font-size:12.5px;color:#22d3ee;font-weight:600;letter-spacing:.5px}
+  #help h4{margin:16px 0 4px;font-size:12.5px;color:#409CFF;font-weight:600;letter-spacing:.5px}
   #help h4:first-of-type{margin-top:6px}
   #help p,#help li{color:#93a2b8;margin:2px 0}
   #help ul{padding-left:16px;margin:2px 0}
@@ -152,7 +152,7 @@
   #helpReload.ghost:active{background:#151d29;color:#cfd8e6}
   /* 顶栏下拉刷新：整页 overflow:hidden，浏览器自带的下拉用不了，自己做一个 */
   #pull{position:fixed;left:50%;top:0;transform:translate(-50%,-46px);z-index:60;
-     padding:7px 15px;border-radius:999px;background:#1d4ed8;color:#fff;font-size:12.5px;
+     padding:7px 15px;border-radius:999px;background:#0066CC;color:#fff;font-size:12.5px;
      box-shadow:0 6px 18px rgba(0,0,0,.45);opacity:0;pointer-events:none;
      transition:opacity .12s,transform .12s;white-space:nowrap}
   #pull.show{opacity:1}
@@ -161,7 +161,7 @@
      border-radius:9px;background:#17222f;color:#7db2f7;font-size:23px;line-height:1;
      font-family:inherit;display:flex;align-items:center;justify-content:center;
      transition:background .12s,color .12s,transform .12s,opacity .12s}
-  .rld:active{background:#1d4ed8;border-color:#2563eb;color:#fff;transform:rotate(-90deg)}
+  .rld:active{background:#0066CC;border-color:#0071E3;color:#fff;transform:rotate(-90deg)}
   .rld.busy{opacity:.45;pointer-events:none}
   /* 首次进来看一次的引导：告诉用户下拉区就在顶栏这一条 */
   #guide{position:fixed;left:50%;top:96px;
@@ -200,8 +200,8 @@
   #clipper .cbtns button{height:44px;border-radius:10px;border:0;font-size:13px;font-family:inherit;
      display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0}
   #clipper .cbtns button small{font-size:9.5px;font-weight:400;opacity:.75}
-  #clipType{background:#1d4ed8;color:#fff}
-  #clipType:active{background:#2563eb}
+  #clipType{background:#0066CC;color:#fff}
+  #clipType:active{background:#0071E3}
   #clipSet{background:#1e293b;color:#cfd8e6;border:1px solid #2b3a4f}
   #clipGet{background:#1e293b;color:#cfd8e6;border:1px solid #2b3a4f}
 
@@ -213,12 +213,12 @@
      align-items:center;justify-content:center;gap:1px;min-width:0;padding:0 2px;
      transition:background .1s,border-color .1s}
   #keys .kgrid button small{font-size:10px;color:#8ea0b8;font-weight:400}
-  #keys .kgrid button:active,#keys .kgrid button.hit{background:#1d4ed8;border-color:#3b6ea8;color:#fff}
+  #keys .kgrid button:active,#keys .kgrid button.hit{background:#0066CC;border-color:#3b6ea8;color:#fff}
   /* 看屏幕时的画质档 / 显示器切换，浮在画面左上角 */
   #qbar{position:absolute;left:8px;right:8px;top:8px;display:flex;gap:6px;z-index:2;align-items:center}
   #qbar .qb{height:42px;padding:0 12px;border-radius:10px;border:1px solid #253347;flex:none;
      background:rgba(17,24,35,.88);color:#9aa8bd;font-size:12.5px;font-family:inherit}
-  #qbar .qb.on{background:#1d4ed8;border-color:#2563eb;color:#fff;font-weight:600}
+  #qbar .qb.on{background:#0066CC;border-color:#0071E3;color:#fff;font-weight:600}
   #qbar .spacer{flex:1}
   #fsBtn{font-weight:600}
   /* 全屏进去以后，画面吃满整块，别留着那 52px 给顶栏 */
@@ -234,9 +234,9 @@
   body.rot #shotCv{top:0;height:100%;width:100%}
   /* 按钮条得留在旋转外面，不然字是躺着的 */
   body.rot #qbar{position:fixed;left:8px;right:8px;top:calc(6px + env(safe-area-inset-top));z-index:60}
-  #rotBtn.on,#fsBtn.on{background:#1d4ed8;border-color:#2563eb;color:#fff}
+  #rotBtn.on,#fsBtn.on{background:#0066CC;border-color:#0071E3;color:#fff}
   #qbar .mon{display:flex;gap:6px}
-  #clipSend{background:#1d4ed8;color:#fff}
+  #clipSend{background:#0066CC;color:#fff}
   #clipGet{background:#1e293b;color:#cfd8e6;border:1px solid #2b3a4f}
 </style>
 </head>

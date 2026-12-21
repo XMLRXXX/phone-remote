@@ -37,7 +37,9 @@ internal/app/
   main.go        Run()、HTTP 服务、配对、各接口（/shot /clip /api /ping /pair /bench）
   state.go       运行状态、日志文件、数据目录
   qr.go          二维码生成
-  ui_native.go   窗口创建、消息循环、点击命中判定
+  ui_native.go   窗口创建、消息循环、点击命中判定、外观切换
+  theme.go       浅/深色 token 与主题解析（与 MusicSorter 2.7 同源）
+  theme_native.go 读取/保存 theme.txt、DWM 标题栏同步
   ui_paint.go    双缓冲绘制：二维码、地址、配对码、连接状态、运行日志
   w32.go         user32/gdi32 的 DLL 与常量表
   win_util.go    目录、单实例、日志
