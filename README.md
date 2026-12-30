@@ -16,6 +16,8 @@
 
 > **TinyTools 系列**：[MusicSorter 歌单整理（桌面 / 安卓）](https://github.com/XMLRXXX/music-playlist-sorter) · [FrameToolbox 本地工具箱](https://github.com/XMLRXXX/frame-toolbox) · [FrameGrab 视频抽帧](https://github.com/XMLRXXX/frame-grab) · [ChatClean 对话清洗](https://github.com/XMLRXXX/chat-clean) · [PhoneRemote 手机遥控](https://github.com/XMLRXXX/phone-remote) · [旧版存档](https://github.com/XMLRXXX/tinytools-archive)
 
+> **相关项目**：[QuantPivot 枢机](https://github.com/XMLRXXX/quant-pivot) · [工具主页](https://xmlrxxx.github.io/)
+
 ---
 
 ## 应用截图
